@@ -1,3 +1,4 @@
+// src/app/(app)/layout.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -52,22 +53,22 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [isResizing]);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden">
-      {/* 220px Sidebar */}
+    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-main)] text-[var(--text-primary)] transition-colors duration-200">
+      {/* Left Column: Sidebar */}
       <AppSidebar />
 
-      {/* Main Content Area */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[#ededee]">
+      {/* Center Column: Main Content Area */}
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-[var(--bg-main)] text-[var(--text-primary)] transition-colors duration-200">
         <TopNav
           section="Workspace"
           page={pageName}
           chatOpen={chatOpen}
           onToggleChat={() => setChatOpen((prev) => !prev)}
         />
-        <div className="flex-1 overflow-y-auto">{children}</div>
+        <div className="flex-1 overflow-y-auto scrollbar-thin">{children}</div>
       </div>
 
-      {/* Resizable AI Chat Panel (Default 359px) */}
+      {/* Right Column: Resizable AI Chat Panel */}
       {chatOpen && (
         <AiChatPanel
           width={chatWidth}
