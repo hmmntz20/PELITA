@@ -1,12 +1,11 @@
 // src/app/(app)/nutrition/page.tsx
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   Plus,
   Apple,
   Flame,
-  Droplets,
   User,
   Ruler,
   Scale,
@@ -26,7 +25,11 @@ import {
   FileText,
   X,
   Sparkles,
+  MoreHorizontal,
+  Trash2,
+  UploadCloud,
 } from "lucide-react";
+import { Loader } from "@/components/ui/loader";
 
 type NutritionViewMode = "overview" | "analytics";
 type GoalMode = "Bulking" | "Maintenance" | "Cutting";
@@ -80,14 +83,17 @@ interface NutritionLogEntry {
   photoCaption: string;
 }
 
+interface DraftSubItem {
+  id: string;
+  name: string;
+  portion: string;
+}
+
 interface ChartPoint {
   label: string;
   sublabel: string;
   value: number;
 }
-
-const NUTRITION_STORAGE_KEY = "pelita-nutrition-config-v2";
-const WATER_BONUS_STORAGE_KEY = "pelita-nutrition-water-bonus-ml";
 
 const DEFAULT_CONFIG: BodyAndGoalsConfig = {
   heightCm: 172,
@@ -184,533 +190,38 @@ const NUTRIENT_ORDER: NutrientKey[] = [
   "water",
 ];
 
-// Data Log Nutrisi Harian (Mendukung navigasi antar-tanggal: 29, 30, 31 Oktober 2026)
-const NUTRITION_LOGS: NutritionLogEntry[] = [
-  // === 31 OKTOBER 2026 (DEFAULT DATE) ===
-  {
-    id: "ml-31-1",
-    logCode: "#AI-208",
-    dateIso: "2026-10-31",
-    timeWib: "08:00 WIB",
-    mealTime: "Breakfast",
-    mealTitle: "Oatmeal, Banana & Boiled Eggs",
-    itemsSummary: "Rolled oats (180g) · 2 Boiled eggs · 1 Cavendish banana",
-    proteinG: 28,
-    fatG: 16,
-    calories: 540,
-    fiberG: 9,
-    sugarG: 12,
-    sodiumMg: 320,
-    carbsG: 68,
-    waterMl: 450,
-    photoUrl:
-      "https://images.unsplash.com/photo-1517673132405-a56a62b18caf?auto=format&fit=crop&w=900&q=80",
-    photoCaption:
-      "Captured via PELITA AI Chat · 3 items detected (Oats, Eggs, Banana)",
-  },
-  {
-    id: "ml-31-2",
-    logCode: "#AI-209",
-    dateIso: "2026-10-31",
-    timeWib: "12:30 WIB",
-    mealTime: "Lunch",
-    mealTitle: "Grilled Chicken Breast & White Rice",
-    itemsSummary:
-      "Steamed rice (160g) · Grilled chicken breast (150g) · Broccoli (90g)",
-    proteinG: 46,
-    fatG: 14,
-    calories: 620,
-    fiberG: 6,
-    sugarG: 8,
-    sodiumMg: 680,
-    carbsG: 72,
-    waterMl: 600,
-    photoUrl:
-      "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=900&q=80",
-    photoCaption:
-      "Captured via PELITA AI Chat · High-protein lunch plate (150g chicken breast)",
-  },
-  {
-    id: "ml-31-3",
-    logCode: "#AI-210",
-    dateIso: "2026-10-31",
-    timeWib: "16:15 WIB",
-    mealTime: "Snack",
-    mealTitle: "Whey Protein Shake & Roasted Almonds",
-    itemsSummary: "Whey isolate 1 scoop (32g) · Whole almonds (24g)",
-    proteinG: 30,
-    fatG: 11,
-    calories: 270,
-    fiberG: 3,
-    sugarG: 4,
-    sodiumMg: 190,
-    carbsG: 12,
-    waterMl: 500,
-    photoUrl:
-      "https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?auto=format&fit=crop&w=900&q=80",
-    photoCaption:
-      "Captured via PELITA AI Chat · Post-workout shake & almond snack",
-  },
-  {
-    id: "ml-31-4",
-    logCode: "#AI-211",
-    dateIso: "2026-10-31",
-    timeWib: "19:30 WIB",
-    mealTime: "Dinner",
-    mealTitle: "Nasi Goreng Spesial & Iced Tea",
-    itemsSummary: "Nasi goreng ayam (220g) · Es teh manis (250ml)",
-    proteinG: 20,
-    fatG: 18,
-    calories: 420,
-    fiberG: 4,
-    sugarG: 14,
-    sodiumMg: 610,
-    carbsG: 68,
-    waterMl: 550,
-    photoUrl:
-      "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=900&q=80",
-    photoCaption:
-      "Captured via PELITA AI Chat · Indonesian chicken fried rice & iced tea",
-  },
+function getTodayIsoString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
-  // === 30 OKTOBER 2026 ===
-  {
-    id: "ml-30-1",
-    logCode: "#AI-201",
-    dateIso: "2026-10-30",
-    timeWib: "08:15 WIB",
-    mealTime: "Breakfast",
-    mealTitle: "Greek Yogurt Parfait & Granola",
-    itemsSummary: "Plain Greek yogurt (200g) · Honey granola (40g) · Berries",
-    proteinG: 24,
-    fatG: 12,
-    calories: 410,
-    fiberG: 7,
-    sugarG: 15,
-    sodiumMg: 140,
-    carbsG: 48,
-    waterMl: 500,
-    photoUrl:
-      "https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=900&q=80",
-    photoCaption:
-      "Captured via PELITA AI Chat · Morning yogurt bowl with granola",
-  },
-  {
-    id: "ml-30-2",
-    logCode: "#AI-202",
-    dateIso: "2026-10-30",
-    timeWib: "13:00 WIB",
-    mealTime: "Lunch",
-    mealTitle: "Beef Teriyaki Rice Bowl",
-    itemsSummary: "Lean beef teriyaki (160g) · Steamed white rice (180g)",
-    proteinG: 42,
-    fatG: 20,
-    calories: 680,
-    fiberG: 5,
-    sugarG: 11,
-    sodiumMg: 790,
-    carbsG: 78,
-    waterMl: 650,
-    photoUrl:
-      "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=900&q=80",
-    photoCaption: "Captured via PELITA AI Chat · Beef teriyaki lunch bowl",
-  },
-  {
-    id: "ml-30-3",
-    logCode: "#AI-203",
-    dateIso: "2026-10-30",
-    timeWib: "19:45 WIB",
-    mealTime: "Dinner",
-    mealTitle: "Grilled Salmon, Sweet Potato & Greens",
-    itemsSummary: "Norwegian salmon (160g) · Baked sweet potato (150g)",
-    proteinG: 44,
-    fatG: 21,
-    calories: 610,
-    fiberG: 8,
-    sugarG: 6,
-    sodiumMg: 430,
-    carbsG: 56,
-    waterMl: 700,
-    photoUrl:
-      "https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=900&q=80",
-    photoCaption: "Captured via PELITA AI Chat · Grilled salmon dinner plate",
-  },
-
-  // === 29 OKTOBER 2026 ===
-  {
-    id: "ml-29-1",
-    logCode: "#AI-195",
-    dateIso: "2026-10-29",
-    timeWib: "07:45 WIB",
-    mealTime: "Breakfast",
-    mealTitle: "Whole Wheat Toast, Avocado & Poached Eggs",
-    itemsSummary: "2 slices whole wheat bread · Half avocado · 2 poached eggs",
-    proteinG: 22,
-    fatG: 24,
-    calories: 510,
-    fiberG: 10,
-    sugarG: 4,
-    sodiumMg: 390,
-    carbsG: 46,
-    waterMl: 500,
-    photoUrl:
-      "https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=900&q=80",
-    photoCaption: "Captured via PELITA AI Chat · Avocado egg toast breakfast",
-  },
-  {
-    id: "ml-29-2",
-    logCode: "#AI-196",
-    dateIso: "2026-10-29",
-    timeWib: "13:15 WIB",
-    mealTime: "Lunch",
-    mealTitle: "Soto Ayam Ambengan & Brown Rice",
-    itemsSummary: "Shredded chicken soup (350ml) · Brown rice (150g) · Boiled egg",
-    proteinG: 38,
-    fatG: 15,
-    calories: 580,
-    fiberG: 6,
-    sugarG: 5,
-    sodiumMg: 820,
-    carbsG: 64,
-    waterMl: 600,
-    photoUrl:
-      "https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=900&q=80",
-    photoCaption:
-      "Captured via PELITA AI Chat · Soto ayam with brown rice portion",
-  },
-];
-
-// Dataset Grafik untuk ke-8 Jenis Nutrisi (7D, 30D, 6M, 1Y)
-const CHART_DATASETS_BY_NUTRIENT: Record<
-  NutrientKey,
-  Record<ChartRange, ChartPoint[]>
-> = {
-  protein: {
-    "7d": [
-      { label: "Sun", sublabel: "25 Oct", value: 128 },
-      { label: "Mon", sublabel: "26 Oct", value: 135 },
-      { label: "Tue", sublabel: "27 Oct", value: 118 },
-      { label: "Wed", sublabel: "28 Oct", value: 142 },
-      { label: "Thu", sublabel: "29 Oct", value: 131 },
-      { label: "Fri", sublabel: "30 Oct", value: 110 },
-      { label: "Sat", sublabel: "31 Oct", value: 124 },
-    ],
-    "30d": [
-      { label: "W1", sublabel: "01–07 Oct", value: 126 },
-      { label: "W2", sublabel: "08–14 Oct", value: 134 },
-      { label: "W3", sublabel: "15–21 Oct", value: 129 },
-      { label: "W4", sublabel: "22–28 Oct", value: 136 },
-      { label: "W5", sublabel: "29–31 Oct", value: 122 },
-    ],
-    "6m": [
-      { label: "May", sublabel: "May 2026", value: 115 },
-      { label: "Jun", sublabel: "Jun 2026", value: 122 },
-      { label: "Jul", sublabel: "Jul 2026", value: 128 },
-      { label: "Aug", sublabel: "Aug 2026", value: 131 },
-      { label: "Sep", sublabel: "Sep 2026", value: 135 },
-      { label: "Oct", sublabel: "Oct 2026", value: 129 },
-    ],
-    "1y": [
-      { label: "Nov", sublabel: "Nov 2025", value: 108 },
-      { label: "Dec", sublabel: "Dec 2025", value: 112 },
-      { label: "Jan", sublabel: "Jan 2026", value: 115 },
-      { label: "Feb", sublabel: "Feb 2026", value: 118 },
-      { label: "Mar", sublabel: "Mar 2026", value: 120 },
-      { label: "Apr", sublabel: "Apr 2026", value: 124 },
-      { label: "May", sublabel: "May 2026", value: 115 },
-      { label: "Jun", sublabel: "Jun 2026", value: 122 },
-      { label: "Jul", sublabel: "Jul 2026", value: 128 },
-      { label: "Aug", sublabel: "Aug 2026", value: 131 },
-      { label: "Sep", sublabel: "Sep 2026", value: 135 },
-      { label: "Oct", sublabel: "Oct 2026", value: 129 },
-    ],
-  },
-  fat: {
-    "7d": [
-      { label: "Sun", sublabel: "25 Oct", value: 68 },
-      { label: "Mon", sublabel: "26 Oct", value: 72 },
-      { label: "Tue", sublabel: "27 Oct", value: 64 },
-      { label: "Wed", sublabel: "28 Oct", value: 74 },
-      { label: "Thu", sublabel: "29 Oct", value: 61 },
-      { label: "Fri", sublabel: "30 Oct", value: 53 },
-      { label: "Sat", sublabel: "31 Oct", value: 59 },
-    ],
-    "30d": [
-      { label: "W1", sublabel: "01–07 Oct", value: 66 },
-      { label: "W2", sublabel: "08–14 Oct", value: 71 },
-      { label: "W3", sublabel: "15–21 Oct", value: 68 },
-      { label: "W4", sublabel: "22–28 Oct", value: 70 },
-      { label: "W5", sublabel: "29–31 Oct", value: 58 },
-    ],
-    "6m": [
-      { label: "May", sublabel: "May 2026", value: 62 },
-      { label: "Jun", sublabel: "Jun 2026", value: 65 },
-      { label: "Jul", sublabel: "Jul 2026", value: 69 },
-      { label: "Aug", sublabel: "Aug 2026", value: 71 },
-      { label: "Sep", sublabel: "Sep 2026", value: 67 },
-      { label: "Oct", sublabel: "Oct 2026", value: 64 },
-    ],
-    "1y": [
-      { label: "Nov", sublabel: "Nov 2025", value: 60 },
-      { label: "Dec", sublabel: "Dec 2025", value: 64 },
-      { label: "Jan", sublabel: "Jan 2026", value: 63 },
-      { label: "Feb", sublabel: "Feb 2026", value: 66 },
-      { label: "Mar", sublabel: "Mar 2026", value: 68 },
-      { label: "Apr", sublabel: "Apr 2026", value: 65 },
-      { label: "May", sublabel: "May 2026", value: 62 },
-      { label: "Jun", sublabel: "Jun 2026", value: 65 },
-      { label: "Jul", sublabel: "Jul 2026", value: 69 },
-      { label: "Aug", sublabel: "Aug 2026", value: 71 },
-      { label: "Sep", sublabel: "Sep 2026", value: 67 },
-      { label: "Oct", sublabel: "Oct 2026", value: 64 },
-    ],
-  },
-  calories: {
-    "7d": [
-      { label: "Sun", sublabel: "25 Oct", value: 2280 },
-      { label: "Mon", sublabel: "26 Oct", value: 2390 },
-      { label: "Tue", sublabel: "27 Oct", value: 2150 },
-      { label: "Wed", sublabel: "28 Oct", value: 2420 },
-      { label: "Thu", sublabel: "29 Oct", value: 2190 },
-      { label: "Fri", sublabel: "30 Oct", value: 1700 },
-      { label: "Sat", sublabel: "31 Oct", value: 1850 },
-    ],
-    "30d": [
-      { label: "W1", sublabel: "01–07 Oct", value: 2320 },
-      { label: "W2", sublabel: "08–14 Oct", value: 2410 },
-      { label: "W3", sublabel: "15–21 Oct", value: 2290 },
-      { label: "W4", sublabel: "22–28 Oct", value: 2385 },
-      { label: "W5", sublabel: "29–31 Oct", value: 1910 },
-    ],
-    "6m": [
-      { label: "May", sublabel: "May 2026", value: 2180 },
-      { label: "Jun", sublabel: "Jun 2026", value: 2240 },
-      { label: "Jul", sublabel: "Jul 2026", value: 2310 },
-      { label: "Aug", sublabel: "Aug 2026", value: 2360 },
-      { label: "Sep", sublabel: "Sep 2026", value: 2410 },
-      { label: "Oct", sublabel: "Oct 2026", value: 2290 },
-    ],
-    "1y": [
-      { label: "Nov", sublabel: "Nov 2025", value: 2050 },
-      { label: "Dec", sublabel: "Dec 2025", value: 2120 },
-      { label: "Jan", sublabel: "Jan 2026", value: 2150 },
-      { label: "Feb", sublabel: "Feb 2026", value: 2190 },
-      { label: "Mar", sublabel: "Mar 2026", value: 2220 },
-      { label: "Apr", sublabel: "Apr 2026", value: 2250 },
-      { label: "May", sublabel: "May 2026", value: 2180 },
-      { label: "Jun", sublabel: "Jun 2026", value: 2240 },
-      { label: "Jul", sublabel: "Jul 2026", value: 2310 },
-      { label: "Aug", sublabel: "Aug 2026", value: 2360 },
-      { label: "Sep", sublabel: "Sep 2026", value: 2410 },
-      { label: "Oct", sublabel: "Oct 2026", value: 2290 },
-    ],
-  },
-  fiber: {
-    "7d": [
-      { label: "Sun", sublabel: "25 Oct", value: 26 },
-      { label: "Mon", sublabel: "26 Oct", value: 29 },
-      { label: "Tue", sublabel: "27 Oct", value: 24 },
-      { label: "Wed", sublabel: "28 Oct", value: 31 },
-      { label: "Thu", sublabel: "29 Oct", value: 25 },
-      { label: "Fri", sublabel: "30 Oct", value: 20 },
-      { label: "Sat", sublabel: "31 Oct", value: 22 },
-    ],
-    "30d": [
-      { label: "W1", sublabel: "01–07 Oct", value: 25 },
-      { label: "W2", sublabel: "08–14 Oct", value: 28 },
-      { label: "W3", sublabel: "15–21 Oct", value: 27 },
-      { label: "W4", sublabel: "22–28 Oct", value: 29 },
-      { label: "W5", sublabel: "29–31 Oct", value: 22 },
-    ],
-    "6m": [
-      { label: "May", sublabel: "May 2026", value: 22 },
-      { label: "Jun", sublabel: "Jun 2026", value: 24 },
-      { label: "Jul", sublabel: "Jul 2026", value: 26 },
-      { label: "Aug", sublabel: "Aug 2026", value: 28 },
-      { label: "Sep", sublabel: "Sep 2026", value: 29 },
-      { label: "Oct", sublabel: "Oct 2026", value: 26 },
-    ],
-    "1y": [
-      { label: "Nov", sublabel: "Nov 2025", value: 19 },
-      { label: "Dec", sublabel: "Dec 2025", value: 21 },
-      { label: "Jan", sublabel: "Jan 2026", value: 22 },
-      { label: "Feb", sublabel: "Feb 2026", value: 23 },
-      { label: "Mar", sublabel: "Mar 2026", value: 24 },
-      { label: "Apr", sublabel: "Apr 2026", value: 25 },
-      { label: "May", sublabel: "May 2026", value: 22 },
-      { label: "Jun", sublabel: "Jun 2026", value: 24 },
-      { label: "Jul", sublabel: "Jul 2026", value: 26 },
-      { label: "Aug", sublabel: "Aug 2026", value: 28 },
-      { label: "Sep", sublabel: "Sep 2026", value: 29 },
-      { label: "Oct", sublabel: "Oct 2026", value: 26 },
-    ],
-  },
-  sugar: {
-    "7d": [
-      { label: "Sun", sublabel: "25 Oct", value: 34 },
-      { label: "Mon", sublabel: "26 Oct", value: 28 },
-      { label: "Tue", sublabel: "27 Oct", value: 41 },
-      { label: "Wed", sublabel: "28 Oct", value: 30 },
-      { label: "Thu", sublabel: "29 Oct", value: 26 },
-      { label: "Fri", sublabel: "30 Oct", value: 32 },
-      { label: "Sat", sublabel: "31 Oct", value: 38 },
-    ],
-    "30d": [
-      { label: "W1", sublabel: "01–07 Oct", value: 36 },
-      { label: "W2", sublabel: "08–14 Oct", value: 33 },
-      { label: "W3", sublabel: "15–21 Oct", value: 39 },
-      { label: "W4", sublabel: "22–28 Oct", value: 31 },
-      { label: "W5", sublabel: "29–31 Oct", value: 32 },
-    ],
-    "6m": [
-      { label: "May", sublabel: "May 2026", value: 42 },
-      { label: "Jun", sublabel: "Jun 2026", value: 39 },
-      { label: "Jul", sublabel: "Jul 2026", value: 37 },
-      { label: "Aug", sublabel: "Aug 2026", value: 35 },
-      { label: "Sep", sublabel: "Sep 2026", value: 34 },
-      { label: "Oct", sublabel: "Oct 2026", value: 34 },
-    ],
-    "1y": [
-      { label: "Nov", sublabel: "Nov 2025", value: 45 },
-      { label: "Dec", sublabel: "Dec 2025", value: 46 },
-      { label: "Jan", sublabel: "Jan 2026", value: 43 },
-      { label: "Feb", sublabel: "Feb 2026", value: 41 },
-      { label: "Mar", sublabel: "Mar 2026", value: 40 },
-      { label: "Apr", sublabel: "Apr 2026", value: 38 },
-      { label: "May", sublabel: "May 2026", value: 42 },
-      { label: "Jun", sublabel: "Jun 2026", value: 39 },
-      { label: "Jul", sublabel: "Jul 2026", value: 37 },
-      { label: "Aug", sublabel: "Aug 2026", value: 35 },
-      { label: "Sep", sublabel: "Sep 2026", value: 34 },
-      { label: "Oct", sublabel: "Oct 2026", value: 34 },
-    ],
-  },
-  sodium: {
-    "7d": [
-      { label: "Sun", sublabel: "25 Oct", value: 1620 },
-      { label: "Mon", sublabel: "26 Oct", value: 1490 },
-      { label: "Tue", sublabel: "27 Oct", value: 1710 },
-      { label: "Wed", sublabel: "28 Oct", value: 1580 },
-      { label: "Thu", sublabel: "29 Oct", value: 1540 },
-      { label: "Fri", sublabel: "30 Oct", value: 1360 },
-      { label: "Sat", sublabel: "31 Oct", value: 1800 },
-    ],
-    "30d": [
-      { label: "W1", sublabel: "01–07 Oct", value: 1680 },
-      { label: "W2", sublabel: "08–14 Oct", value: 1740 },
-      { label: "W3", sublabel: "15–21 Oct", value: 1610 },
-      { label: "W4", sublabel: "22–28 Oct", value: 1590 },
-      { label: "W5", sublabel: "29–31 Oct", value: 1560 },
-    ],
-    "6m": [
-      { label: "May", sublabel: "May 2026", value: 1810 },
-      { label: "Jun", sublabel: "Jun 2026", value: 1760 },
-      { label: "Jul", sublabel: "Jul 2026", value: 1720 },
-      { label: "Aug", sublabel: "Aug 2026", value: 1690 },
-      { label: "Sep", sublabel: "Sep 2026", value: 1650 },
-      { label: "Oct", sublabel: "Oct 2026", value: 1640 },
-    ],
-    "1y": [
-      { label: "Nov", sublabel: "Nov 2025", value: 1890 },
-      { label: "Dec", sublabel: "Dec 2025", value: 1920 },
-      { label: "Jan", sublabel: "Jan 2026", value: 1850 },
-      { label: "Feb", sublabel: "Feb 2026", value: 1800 },
-      { label: "Mar", sublabel: "Mar 2026", value: 1790 },
-      { label: "Apr", sublabel: "Apr 2026", value: 1770 },
-      { label: "May", sublabel: "May 2026", value: 1810 },
-      { label: "Jun", sublabel: "Jun 2026", value: 1760 },
-      { label: "Jul", sublabel: "Jul 2026", value: 1720 },
-      { label: "Aug", sublabel: "Aug 2026", value: 1690 },
-      { label: "Sep", sublabel: "Sep 2026", value: 1650 },
-      { label: "Oct", sublabel: "Oct 2026", value: 1640 },
-    ],
-  },
-  carbs: {
-    "7d": [
-      { label: "Sun", sublabel: "25 Oct", value: 245 },
-      { label: "Mon", sublabel: "26 Oct", value: 268 },
-      { label: "Tue", sublabel: "27 Oct", value: 230 },
-      { label: "Wed", sublabel: "28 Oct", value: 274 },
-      { label: "Thu", sublabel: "29 Oct", value: 210 },
-      { label: "Fri", sublabel: "30 Oct", value: 182 },
-      { label: "Sat", sublabel: "31 Oct", value: 220 },
-    ],
-    "30d": [
-      { label: "W1", sublabel: "01–07 Oct", value: 252 },
-      { label: "W2", sublabel: "08–14 Oct", value: 264 },
-      { label: "W3", sublabel: "15–21 Oct", value: 248 },
-      { label: "W4", sublabel: "22–28 Oct", value: 259 },
-      { label: "W5", sublabel: "29–31 Oct", value: 204 },
-    ],
-    "6m": [
-      { label: "May", sublabel: "May 2026", value: 235 },
-      { label: "Jun", sublabel: "Jun 2026", value: 242 },
-      { label: "Jul", sublabel: "Jul 2026", value: 255 },
-      { label: "Aug", sublabel: "Aug 2026", value: 261 },
-      { label: "Sep", sublabel: "Sep 2026", value: 268 },
-      { label: "Oct", sublabel: "Oct 2026", value: 248 },
-    ],
-    "1y": [
-      { label: "Nov", sublabel: "Nov 2025", value: 220 },
-      { label: "Dec", sublabel: "Dec 2025", value: 228 },
-      { label: "Jan", sublabel: "Jan 2026", value: 232 },
-      { label: "Feb", sublabel: "Feb 2026", value: 238 },
-      { label: "Mar", sublabel: "Mar 2026", value: 240 },
-      { label: "Apr", sublabel: "Apr 2026", value: 245 },
-      { label: "May", sublabel: "May 2026", value: 235 },
-      { label: "Jun", sublabel: "Jun 2026", value: 242 },
-      { label: "Jul", sublabel: "Jul 2026", value: 255 },
-      { label: "Aug", sublabel: "Aug 2026", value: 261 },
-      { label: "Sep", sublabel: "Sep 2026", value: 268 },
-      { label: "Oct", sublabel: "Oct 2026", value: 248 },
-    ],
-  },
-  water: {
-    "7d": [
-      { label: "Sun", sublabel: "25 Oct", value: 2400 },
-      { label: "Mon", sublabel: "26 Oct", value: 2550 },
-      { label: "Tue", sublabel: "27 Oct", value: 2300 },
-      { label: "Wed", sublabel: "28 Oct", value: 2600 },
-      { label: "Thu", sublabel: "29 Oct", value: 2200 },
-      { label: "Fri", sublabel: "30 Oct", value: 1850 },
-      { label: "Sat", sublabel: "31 Oct", value: 2100 },
-    ],
-    "30d": [
-      { label: "W1", sublabel: "01–07 Oct", value: 2380 },
-      { label: "W2", sublabel: "08–14 Oct", value: 2490 },
-      { label: "W3", sublabel: "15–21 Oct", value: 2420 },
-      { label: "W4", sublabel: "22–28 Oct", value: 2510 },
-      { label: "W5", sublabel: "29–31 Oct", value: 2050 },
-    ],
-    "6m": [
-      { label: "May", sublabel: "May 2026", value: 2250 },
-      { label: "Jun", sublabel: "Jun 2026", value: 2310 },
-      { label: "Jul", sublabel: "Jul 2026", value: 2390 },
-      { label: "Aug", sublabel: "Aug 2026", value: 2440 },
-      { label: "Sep", sublabel: "Sep 2026", value: 2480 },
-      { label: "Oct", sublabel: "Oct 2026", value: 2390 },
-    ],
-    "1y": [
-      { label: "Nov", sublabel: "Nov 2025", value: 2100 },
-      { label: "Dec", sublabel: "Dec 2025", value: 2150 },
-      { label: "Jan", sublabel: "Jan 2026", value: 2200 },
-      { label: "Feb", sublabel: "Feb 2026", value: 2240 },
-      { label: "Mar", sublabel: "Mar 2026", value: 2280 },
-      { label: "Apr", sublabel: "Apr 2026", value: 2300 },
-      { label: "May", sublabel: "May 2026", value: 2250 },
-      { label: "Jun", sublabel: "Jun 2026", value: 2310 },
-      { label: "Jul", sublabel: "Jul 2026", value: 2390 },
-      { label: "Aug", sublabel: "Aug 2026", value: 2440 },
-      { label: "Sep", sublabel: "Sep 2026", value: 2480 },
-      { label: "Oct", sublabel: "Oct 2026", value: 2390 },
-    ],
-  },
-};
+function getCurrentTimeHm(): string {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, "0");
+  const m = String(now.getMinutes()).padStart(2, "0");
+  return `${h}:${m}`;
+}
 
 function formatScheduleStyleDate(dateIso: string): string {
   const [y, m, d] = dateIso.split("-").map(Number);
+  if (!y || !m || !d) return dateIso;
   const dateObj = new Date(y, m - 1, d);
   return dateObj.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+function formatReadableFullDate(dateIso: string): string {
+  const [y, m, d] = dateIso.split("-").map(Number);
+  if (!y || !m || !d) return dateIso;
+  const dateObj = new Date(y, m - 1, d);
+  return dateObj.toLocaleDateString("en-GB", {
+    weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -727,12 +238,131 @@ function shiftIsoDate(dateIso: string, deltaDays: number): string {
   return `${ny}-${nm}-${nd}`;
 }
 
+function getNutrientValueFromLog(
+  log: NutritionLogEntry,
+  key: NutrientKey
+): number {
+  switch (key) {
+    case "protein":
+      return log.proteinG;
+    case "fat":
+      return log.fatG;
+    case "calories":
+      return log.calories;
+    case "fiber":
+      return log.fiberG;
+    case "sugar":
+      return log.sugarG;
+    case "sodium":
+      return log.sodiumMg;
+    case "carbs":
+      return log.carbsG;
+    case "water":
+      return log.waterMl;
+  }
+}
+
+// Membangun dataset grafik secara dinamis dari log makanan nyata di database
+function buildDynamicNutrientChartData(
+  logs: NutritionLogEntry[],
+  nutrientKey: NutrientKey,
+  range: ChartRange
+): ChartPoint[] {
+  const today = new Date();
+
+  if (range === "7d") {
+    const pts: ChartPoint[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+        2,
+        "0"
+      )}-${String(d.getDate()).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("en-US", { weekday: "short" });
+      const sublabel = d.toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+      });
+      const sum = logs
+        .filter((l) => l.dateIso === iso)
+        .reduce(
+          (acc, l) => acc + getNutrientValueFromLog(l, nutrientKey),
+          0
+        );
+      pts.push({ label, sublabel, value: Math.round(sum) });
+    }
+    return pts;
+  }
+
+  if (range === "30d") {
+    const pts: ChartPoint[] = [];
+    for (let w = 3; w >= 0; w--) {
+      const endDay = new Date(today);
+      endDay.setDate(today.getDate() - w * 7);
+      const startDay = new Date(endDay);
+      startDay.setDate(endDay.getDate() - 6);
+
+      const startStr = `${startDay.getFullYear()}-${String(
+        startDay.getMonth() + 1
+      ).padStart(2, "0")}-${String(startDay.getDate()).padStart(2, "0")}`;
+      const endStr = `${endDay.getFullYear()}-${String(
+        endDay.getMonth() + 1
+      ).padStart(2, "0")}-${String(endDay.getDate()).padStart(2, "0")}`;
+
+      const sum = logs
+        .filter((l) => l.dateIso >= startStr && l.dateIso <= endStr)
+        .reduce(
+          (acc, l) => acc + getNutrientValueFromLog(l, nutrientKey),
+          0
+        );
+
+      pts.push({
+        label: `W${4 - w}`,
+        sublabel: `${startDay.getDate()}–${endDay.getDate()} ${endDay.toLocaleDateString(
+          "en-US",
+          { month: "short" }
+        )}`,
+        value: Math.round(sum),
+      });
+    }
+    return pts;
+  }
+
+  const monthCount = range === "6m" ? 6 : 12;
+  const pts: ChartPoint[] = [];
+  for (let m = monthCount - 1; m >= 0; m--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - m, 1);
+    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}`;
+    const sum = logs
+      .filter((l) => l.dateIso.startsWith(ym))
+      .reduce(
+        (acc, l) => acc + getNutrientValueFromLog(l, nutrientKey),
+        0
+      );
+    pts.push({
+      label: d.toLocaleDateString("en-US", { month: "short" }),
+      sublabel: d.toLocaleDateString("en-US", {
+        month: "short",
+        year: "numeric",
+      }),
+      value: Math.round(sum),
+    });
+  }
+  return pts;
+}
+
 export default function NutritionPage() {
   const [viewMode, setViewMode] = useState<NutritionViewMode>("overview");
 
-  // State Profil Fisik & Target Harian
+  // Data Utama dari Database PostgreSQL
   const [config, setConfig] = useState<BodyAndGoalsConfig>(DEFAULT_CONFIG);
   const [extraWaterMl, setExtraWaterMl] = useState<number>(0);
+  const [logs, setLogs] = useState<NutritionLogEntry[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
 
   // State Pilihan Nutrisi Aktif di Kolom Kiri Overview (DEFAULT: "protein")
   const [selectedOverviewMetric, setSelectedOverviewMetric] =
@@ -744,63 +374,125 @@ export default function NutritionPage() {
   const [chartRange, setChartRange] = useState<ChartRange>("7d");
   const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null);
 
-  // State Penanggalan Tabel Nutrisi Harian (Gaya Schedule: Default 31 October 2026)
-  const [selectedTableDate, setSelectedTableDate] =
-    useState<string>("2026-10-31");
+  // State Penanggalan Tabel Nutrisi Harian (Default: Hari Ini)
+  const [todayIso] = useState<string>(() => getTodayIsoString());
+  const [selectedTableDate, setSelectedTableDate] = useState<string>(() =>
+    getTodayIsoString()
+  );
   const dateInputRef = useRef<HTMLInputElement>(null);
 
-  // State Modal Edit Profile & Goals
+  // State Modal 1: Edit Profile & Goals
   const [showGoalsModal, setShowGoalsModal] = useState<boolean>(false);
   const [draftConfig, setDraftConfig] =
     useState<BodyAndGoalsConfig>(DEFAULT_CONFIG);
+  const [isSavingGoals, setIsSavingGoals] = useState<boolean>(false);
 
-  // State Modal Popup Foto Makanan (Saat tombol Photo di tabel diklik)
+  // State Modal 2: Manual Log Meal (Multi-Item) Popup
+  const [showLogMealModal, setShowLogMealModal] = useState<boolean>(false);
+  const [mealTimeInput, setMealTimeInput] = useState<MealTimeType>("Lunch");
+  const [mealDateInput, setMealDateInput] = useState<string>(() =>
+    getTodayIsoString()
+  );
+  const [mealClockInput, setMealClockInput] = useState<string>(() =>
+    getCurrentTimeHm()
+  );
+  const [mealTitleInput, setMealTitleInput] = useState<string>("");
+  const [subItems, setSubItems] = useState<DraftSubItem[]>([
+    { id: "item-1", name: "", portion: "100g" },
+  ]);
+  const [proteinInput, setProteinInput] = useState<string>("");
+  const [fatInput, setFatInput] = useState<string>("");
+  const [caloriesInput, setCaloriesInput] = useState<string>("");
+  const [fiberInput, setFiberInput] = useState<string>("");
+  const [sugarInput, setSugarInput] = useState<string>("");
+  const [sodiumInput, setSodiumInput] = useState<string>("");
+  const [carbsInput, setCarbsInput] = useState<string>("");
+  const [waterInput, setWaterInput] = useState<string>("250");
+  const [mealPhotoDataUrl, setMealPhotoDataUrl] = useState<string | null>(null);
+  const [mealPhotoFileName, setMealPhotoFileName] = useState<string | null>(
+    null
+  );
+  const [mealFormError, setMealFormError] = useState<string | null>(null);
+  const [isSubmittingMeal, setIsSubmittingMeal] = useState<boolean>(false);
+  const mealPhotoInputRef = useRef<HTMLInputElement>(null);
+
+  // State Modal 3: Popup Foto Makanan (Saat tombol Photo di tabel diklik)
   const [selectedPhotoMeal, setSelectedPhotoMeal] =
     useState<NutritionLogEntry | null>(null);
   const [imgError, setImgError] = useState<boolean>(false);
 
-  // Load dari localStorage saat mount
-  useEffect(() => {
+  // State Menu Titik Tiga & Modal Konfirmasi Hapus Baris Makanan
+  const [openActionRowId, setOpenActionRowId] = useState<string | null>(null);
+  const [mealToDelete, setMealToDelete] = useState<NutritionLogEntry | null>(
+    null
+  );
+  const [isDeletingMeal, setIsDeletingMeal] = useState<boolean>(false);
+
+  // Fetch data dari Backend API
+  const fetchNutritionData = useCallback(async () => {
+    setIsLoadingData(true);
     try {
-      const savedCfg = localStorage.getItem(NUTRITION_STORAGE_KEY);
-      if (savedCfg) {
-        const parsed = JSON.parse(savedCfg) as Partial<BodyAndGoalsConfig>;
-        setConfig((prev) => ({ ...prev, ...parsed }));
+      const res = await fetch("/api/nutrition", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.config) setConfig(data.config);
+        if (typeof data.extraWaterMl === "number")
+          setExtraWaterMl(data.extraWaterMl);
+        if (Array.isArray(data.logs)) setLogs(data.logs);
       }
-      const savedWaterBonus = localStorage.getItem(WATER_BONUS_STORAGE_KEY);
-      if (savedWaterBonus) {
-        const parsedW = parseInt(savedWaterBonus, 10);
-        if (!isNaN(parsedW)) setExtraWaterMl(parsedW);
-      }
-    } catch (e) {
-      console.error("Failed to read nutrition config:", e);
+    } catch (err) {
+      console.error("Failed to fetch nutrition data:", err);
+    } finally {
+      setIsLoadingData(false);
     }
   }, []);
 
-  // Tutup modal saat tekan Escape
+  useEffect(() => {
+    fetchNutritionData();
+  }, [fetchNutritionData]);
+
+  // Tutup modal / dropdown saat tekan Escape atau klik di luar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowGoalsModal(false);
+        setShowLogMealModal(false);
         setSelectedPhotoMeal(null);
+        setMealToDelete(null);
+        setOpenActionRowId(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  function handleAdjustExtraWater(deltaMl: number) {
-    setExtraWaterMl((prev) => {
-      const next = prev + deltaMl;
-      try {
-        localStorage.setItem(WATER_BONUS_STORAGE_KEY, String(next));
-      } catch (e) {
-        console.error(e);
-      }
-      return next;
-    });
+  useEffect(() => {
+    if (!openActionRowId) return;
+    const handleClickOutside = () => setOpenActionRowId(null);
+    window.addEventListener("click", handleClickOutside);
+    return () => window.removeEventListener("click", handleClickOutside);
+  }, [openActionRowId]);
+
+  // =========================================================================
+  // HANDLER 1: TAMBAH / KURANGI EXTRA WATER (+250ml / -250ml)
+  // =========================================================================
+  async function handleAdjustExtraWater(deltaMl: number) {
+    const nextWater = extraWaterMl + deltaMl;
+    setExtraWaterMl(nextWater);
+    try {
+      await fetch("/api/nutrition", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ extraWaterMl: nextWater }),
+      });
+    } catch (e) {
+      console.error("Failed to update water:", e);
+    }
   }
 
+  // =========================================================================
+  // HANDLER 2: EDIT BODY METRICS & NUTRITION GOALS
+  // =========================================================================
   function openEditGoalsModal() {
     setDraftConfig(config);
     setShowGoalsModal(true);
@@ -838,15 +530,182 @@ export default function NutritionPage() {
     }));
   }
 
-  function handleSaveGoals(e: React.FormEvent) {
+  async function handleSaveGoals(e: React.FormEvent) {
     e.preventDefault();
-    setConfig(draftConfig);
+    setIsSavingGoals(true);
     try {
-      localStorage.setItem(NUTRITION_STORAGE_KEY, JSON.stringify(draftConfig));
+      const res = await fetch("/api/nutrition", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config: draftConfig }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.config) setConfig(data.config);
+      } else {
+        setConfig(draftConfig);
+      }
+      setShowGoalsModal(false);
     } catch (err) {
       console.error("Failed to save nutrition goals:", err);
+    } finally {
+      setIsSavingGoals(false);
     }
-    setShowGoalsModal(false);
+  }
+
+  // =========================================================================
+  // HANDLER 3: OPEN & SUBMIT MANUAL LOG MEAL (MULTI-ITEM) POPUP
+  // =========================================================================
+  function openLogMealPopup() {
+    setMealTimeInput("Lunch");
+    setMealDateInput(selectedTableDate || todayIso);
+    setMealClockInput(getCurrentTimeHm());
+    setMealTitleInput("");
+    setSubItems([{ id: `item-${Date.now()}`, name: "", portion: "150g" }]);
+    setProteinInput("");
+    setFatInput("");
+    setCaloriesInput("");
+    setFiberInput("");
+    setSugarInput("");
+    setSodiumInput("");
+    setCarbsInput("");
+    setWaterInput("250");
+    setMealPhotoDataUrl(null);
+    setMealPhotoFileName(null);
+    setMealFormError(null);
+    setShowLogMealModal(true);
+  }
+
+  function handleAddSubItemRow() {
+    setSubItems((prev) => [
+      ...prev,
+      {
+        id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        name: "",
+        portion: "100g",
+      },
+    ]);
+  }
+
+  function handleRemoveSubItemRow(id: string) {
+    setSubItems((prev) =>
+      prev.length > 1 ? prev.filter((item) => item.id !== id) : prev
+    );
+  }
+
+  function handleAutoCalcCaloriesFromMacros() {
+    const p = Number(proteinInput) || 0;
+    const c = Number(carbsInput) || 0;
+    const f = Number(fatInput) || 0;
+    const estKcal = Math.round(p * 4 + c * 4 + f * 9);
+    setCaloriesInput(String(estKcal));
+  }
+
+  function handleMealPhotoChange(file: File | null) {
+    if (!file) return;
+    setMealPhotoFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setMealPhotoDataUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleLogMealSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setMealFormError(null);
+
+    if (!mealTitleInput.trim()) {
+      setMealFormError("Please enter a meal title.");
+      return;
+    }
+
+    const validSubItems = subItems
+      .map((s) => {
+        const n = s.name.trim();
+        const p = s.portion.trim();
+        if (!n) return null;
+        return p ? `${n} (${p})` : n;
+      })
+      .filter(Boolean);
+
+    const summaryText =
+      validSubItems.length > 0
+        ? validSubItems.join(" · ")
+        : mealTitleInput.trim();
+
+    const pVal = Math.max(0, Number(proteinInput) || 0);
+    const fVal = Math.max(0, Number(fatInput) || 0);
+    const cVal = Math.max(0, Number(carbsInput) || 0);
+    const calVal =
+      Number(caloriesInput) > 0
+        ? Math.round(Number(caloriesInput))
+        : Math.round(pVal * 4 + cVal * 4 + fVal * 9);
+
+    setIsSubmittingMeal(true);
+    try {
+      const res = await fetch("/api/nutrition", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mealTime: mealTimeInput,
+          dateIso: mealDateInput || todayIso,
+          timeWib: `${mealClockInput || "12:30"} WIB`,
+          mealTitle: mealTitleInput.trim(),
+          itemsSummary: summaryText,
+          proteinG: pVal,
+          fatG: fVal,
+          calories: calVal,
+          fiberG: Math.max(0, Number(fiberInput) || 0),
+          sugarG: Math.max(0, Number(sugarInput) || 0),
+          sodiumMg: Math.max(0, Math.round(Number(sodiumInput) || 0)),
+          carbsG: cVal,
+          waterMl: Math.max(0, Math.round(Number(waterInput) || 0)),
+          photoUrl: mealPhotoDataUrl,
+          photoCaption: `Logged manually · ${summaryText}`,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setMealFormError(data.error || "Failed to log meal.");
+        return;
+      }
+
+      if (Array.isArray(data.logs)) setLogs(data.logs);
+      if (mealDateInput) setSelectedTableDate(mealDateInput);
+      setShowLogMealModal(false);
+    } catch (err) {
+      console.error("Failed to log meal:", err);
+      setMealFormError("Network error while saving meal log.");
+    } finally {
+      setIsSubmittingMeal(false);
+    }
+  }
+
+  // =========================================================================
+  // HANDLER 4: DELETE MEAL LOG ROW
+  // =========================================================================
+  async function handleConfirmDeleteMeal() {
+    if (!mealToDelete) return;
+    setIsDeletingMeal(true);
+    try {
+      const res = await fetch(
+        `/api/nutrition?id=${encodeURIComponent(mealToDelete.id)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.logs)) setLogs(data.logs);
+      }
+      setMealToDelete(null);
+    } catch (err) {
+      console.error("Failed to delete meal log:", err);
+    } finally {
+      setIsDeletingMeal(false);
+    }
   }
 
   // Kalkulasi BMI
@@ -861,16 +720,16 @@ export default function NutritionPage() {
     return { value: bmi.toFixed(1), status };
   }, [config.heightCm, config.weightKg]);
 
-  // Filter Log Berdasarkan Tanggal yang Dipilih
+  // Filter Log Berdasarkan Tanggal yang Dipilih di Tabel
   const logsForSelectedDate = useMemo(
-    () => NUTRITION_LOGS.filter((log) => log.dateIso === selectedTableDate),
-    [selectedTableDate]
+    () => logs.filter((log) => log.dateIso === selectedTableDate),
+    [logs, selectedTableDate]
   );
 
-  // Log Hari Ini (31 Oktober 2026) untuk Overview
+  // Log Hari Ini untuk Overview
   const todayLogs = useMemo(
-    () => NUTRITION_LOGS.filter((log) => log.dateIso === "2026-10-31"),
-    []
+    () => logs.filter((log) => log.dateIso === todayIso),
+    [logs, todayIso]
   );
 
   const todayTotals = useMemo(() => {
@@ -902,7 +761,6 @@ export default function NutritionPage() {
     };
   }, [todayLogs, extraWaterMl]);
 
-  // Total untuk tanggal yang dipilih di Tabel (Analytics & Table Tab)
   const tableDayTotals = useMemo(() => {
     return logsForSelectedDate.reduce(
       (acc, item) => ({
@@ -958,10 +816,10 @@ export default function NutritionPage() {
     >;
 
     for (const k of NUTRIENT_ORDER) {
-      const current = todayTotals[k];
+      const current = Math.round(todayTotals[k] * 10) / 10;
       const target = targets[k] || 1;
       const pct = Math.min(100, Math.round((current / target) * 100));
-      const remaining = Math.max(0, target - current);
+      const remaining = Math.max(0, Math.round((target - current) * 10) / 10);
       result[k] = {
         key: k,
         ...NUTRIENT_META[k],
@@ -974,15 +832,17 @@ export default function NutritionPage() {
     return result;
   }, [config, todayTotals]);
 
-  // Nutrisi yang sedang tampil di Ring Kiri (Default: Protein)
   const activeRingMetric = overviewMetricsMap[selectedOverviewMetric];
   const ringCircumference = 251.2;
   const ringDashOffset =
     ringCircumference - (activeRingMetric.pct / 100) * ringCircumference;
 
-  // Perhitungan Grafik Tunggal di Tab 2 (Analytics)
-  const activeChartData =
-    CHART_DATASETS_BY_NUTRIENT[selectedChartNutrient][chartRange];
+  // Perhitungan Grafik Tunggal Dinamis di Tab 2 (Analytics)
+  const activeChartData = useMemo(
+    () =>
+      buildDynamicNutrientChartData(logs, selectedChartNutrient, chartRange),
+    [logs, selectedChartNutrient, chartRange]
+  );
   const activeChartMeta = overviewMetricsMap[selectedChartNutrient];
 
   const chartStats = useMemo(() => {
@@ -991,7 +851,7 @@ export default function NutritionPage() {
     const maxVal = Math.max(...values, targetVal, 1);
     const minVal = 0;
     const total = values.reduce((a, b) => a + b, 0);
-    const avg = Math.round(total / values.length);
+    const avg = Math.round(total / (values.length || 1));
 
     const width = 920;
     const height = 210;
@@ -1261,7 +1121,7 @@ export default function NutritionPage() {
   return (
     <div className="w-full max-w-[1120px] mx-auto px-6 sm:px-8 py-7 flex flex-col gap-6 text-[var(--text-primary)]">
       {/* =====================================================================
-          1. PAGE HEADER & PRIMARY CTA
+          1. PAGE HEADER & PRIMARY CTA (+ LOG MEAL MULTI-ITEM)
          ===================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -1278,6 +1138,7 @@ export default function NutritionPage() {
 
         <button
           type="button"
+          onClick={openLogMealPopup}
           className="flex items-center gap-2 bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] px-4 py-2.5 rounded-xl text-xs font-semibold shadow-2xs active:translate-y-px transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
@@ -1330,7 +1191,11 @@ export default function NutritionPage() {
       {/* =====================================================================
           HALAMAN 1: OVERVIEW & DAILY TARGETS (INTERACTIVE 3-COLUMN CARD)
          ===================================================================== */}
-      {viewMode === "overview" ? (
+      {isLoadingData ? (
+        <div className="rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] py-16 flex items-center justify-center">
+          <Loader mode="inline" label="Loading nutrition data..." />
+        </div>
+      ) : viewMode === "overview" ? (
         <div className="flex flex-col gap-6 animate-in fade-in duration-150">
           {/* SECTION 1: PERSONAL BODY PROFILE (HEIGHT, WEIGHT, AGE, TARGET, BMI) */}
           <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col gap-5 transition-colors">
@@ -1451,15 +1316,13 @@ export default function NutritionPage() {
                 </p>
               </div>
               <span className="text-xs text-[var(--text-secondary)] font-medium">
-                Saturday, 31 October 2026
+                {formatReadableFullDate(todayIso)}
               </span>
             </div>
 
             <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-6 shadow-2xs transition-colors">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-                {/* =============================================================
-                    SECTION KIRI (4 COLS): DYNAMIC DONUT RING (DEFAULT: PROTEIN)
-                   ============================================================= */}
+                {/* SECTION KIRI (4 COLS): DYNAMIC DONUT RING */}
                 <div className="lg:col-span-4 flex flex-col items-center justify-center text-center lg:border-r border-[var(--border-surface)] lg:pr-6">
                   <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[0.62rem] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-3">
                     Active Metric · {activeRingMetric.shortLabel}
@@ -1518,7 +1381,6 @@ export default function NutritionPage() {
                     {activeRingMetric.description}
                   </p>
 
-                  {/* Quick Water Log Buttons when Water is active or always accessible */}
                   {selectedOverviewMetric === "water" && (
                     <div className="flex items-center gap-2 mt-3 pt-2 border-t border-[var(--border-surface)]">
                       <button
@@ -1539,10 +1401,7 @@ export default function NutritionPage() {
                   )}
                 </div>
 
-                {/* =============================================================
-                    SECTION TENGAH (4 COLS): CORE MINIMUM & ENERGY TARGETS
-                    (Protein [Default Active], Calories, Fiber, Water)
-                   ============================================================= */}
+                {/* SECTION TENGAH (4 COLS): CORE MINIMUM & ENERGY TARGETS */}
                 <div className="lg:col-span-4 flex flex-col gap-2.5 lg:px-1 lg:border-r border-[var(--border-surface)] lg:pr-6">
                   <div className="flex items-center justify-between mb-0.5">
                     <p className="text-[0.65rem] tracking-[0.16em] uppercase text-[var(--text-muted)] font-bold">
@@ -1589,6 +1448,11 @@ export default function NutritionPage() {
                             <span className="font-bold text-[var(--text-primary)]">
                               {item.shortLabel}
                             </span>
+                            {isSelected && (
+                              <span className="px-1.5 py-0.2 rounded bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.58rem] font-bold uppercase">
+                                Selected
+                              </span>
+                            )}
                           </div>
                           <span className="text-[var(--text-secondary)] font-semibold tabular-nums">
                             {item.current.toLocaleString("en-US")} /{" "}
@@ -1607,10 +1471,7 @@ export default function NutritionPage() {
                   })}
                 </div>
 
-                {/* =============================================================
-                    SECTION KANAN (4 COLS): MACROS & DAILY MAXIMUM LIMITS
-                    (Carbohydrates, Fat, Sugar, Sodium)
-                   ============================================================= */}
+                {/* SECTION KANAN (4 COLS): MACROS & DAILY MAXIMUM LIMITS */}
                 <div className="lg:col-span-4 flex flex-col gap-2.5 lg:pl-1">
                   <div className="flex items-center justify-between mb-0.5">
                     <p className="text-[0.65rem] tracking-[0.16em] uppercase text-[var(--text-muted)] font-bold">
@@ -1693,11 +1554,8 @@ export default function NutritionPage() {
            HALAMAN 2: SINGLE MULTI-NUTRIENT CHART & SCHEDULE-STYLE TABLE
            =================================================================== */
         <div className="flex flex-col gap-7 animate-in fade-in duration-150">
-          {/* =================================================================
-              SECTION 1: SINGLE UNIFIED CHART FILTERABLE BY ALL 8 NUTRIENTS
-             ================================================================= */}
+          {/* SECTION 1: SINGLE UNIFIED CHART FILTERABLE BY ALL 8 NUTRIENTS */}
           <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col gap-5 transition-colors">
-            {/* Top Row: Title & Period Range Selector (7D, 30D, 6M, 1Y) */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -1713,7 +1571,6 @@ export default function NutritionPage() {
                 </p>
               </div>
 
-              {/* Period Range Tabs */}
               <div className="inline-flex items-center bg-[var(--bg-supporting)] border border-[var(--border-surface)] rounded-xl p-1 text-xs">
                 {(
                   [
@@ -1742,7 +1599,6 @@ export default function NutritionPage() {
               </div>
             </div>
 
-            {/* 8-Nutrient Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
               {NUTRIENT_ORDER.map((key) => {
                 const meta = NUTRIENT_META[key];
@@ -1768,7 +1624,6 @@ export default function NutritionPage() {
               })}
             </div>
 
-            {/* Selected Point & Target Summary Strip */}
             <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 rounded-xl bg-[var(--bg-supporting)]/60 border border-[var(--border-surface)]">
               <div>
                 <span className="text-[0.62rem] font-bold uppercase tracking-wider text-[var(--text-muted)]">
@@ -1804,7 +1659,6 @@ export default function NutritionPage() {
               </div>
             </div>
 
-            {/* Full-Width SVG Smooth Line Chart */}
             <div className="relative w-full pt-1">
               <svg
                 viewBox={`0 0 ${chartStats.width} ${chartStats.height}`}
@@ -1831,7 +1685,6 @@ export default function NutritionPage() {
                   </linearGradient>
                 </defs>
 
-                {/* Horizontal Target Reference Line */}
                 <line
                   x1={32}
                   x2={chartStats.width - 32}
@@ -1912,22 +1765,20 @@ export default function NutritionPage() {
             </div>
           </section>
 
-          {/* =================================================================
-              SECTION 2: DAILY NUTRITION TABLE (SCHEDULE-STYLE DATE HEADER + EXPORT)
-             ================================================================= */}
-          <section className=" shadow-2xs flex flex-col gap-4 transition-colors">
+          {/* SECTION 2: DAILY NUTRITION TABLE (SCHEDULE-STYLE DATE HEADER + EXPORT) */}
+          <section className="flex flex-col gap-4 transition-colors">
             <div>
               <h2 className="text-[0.92rem] font-bold text-[var(--text-primary)]">
                 Daily Nutrition Logs
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Showing of meal records · Click Details to view
-                multi-item breakdown
+                Showing {logsForSelectedDate.length} meal records on{" "}
+                {formatScheduleStyleDate(selectedTableDate)} · Click Photo to
+                preview meal image
               </p>
             </div>
-            {/* Schedule-Style Date Navigation Header + Export CSV/PDF */}
+
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border-surface)]">
-              {/* Left: Unified Date Selector Button (e.g. "31 October 2026") */}
               <div className="relative flex items-center gap-2.5">
                 <button
                   type="button"
@@ -1935,7 +1786,7 @@ export default function NutritionPage() {
                     dateInputRef.current?.showPicker?.();
                     dateInputRef.current?.focus();
                   }}
-                  className="group inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 hover:bg-[var(--bg-supporting)] hover:border-[var(--border-input)] transition cursor-pointer"
+                  className="group inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] hover:border-[var(--border-input)] transition cursor-pointer shadow-2xs"
                   title="Click to jump to a specific date"
                 >
                   <CalendarIcon className="w-4 h-4 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition" />
@@ -1962,41 +1813,36 @@ export default function NutritionPage() {
                 </span>
               </div>
 
-              {/* Right: Export CSV, Export PDF & Left/Right Day Switcher Buttons */}
               <div className="flex flex-wrap items-center gap-2">
-                {/* Export CSV */}
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 hover:bg-[var(--bg-supporting)] hover:border-[var(--border-input)] text-xs font-semibold text-[var(--text-primary)] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] hover:border-[var(--border-input)] text-xs font-semibold text-[var(--text-primary)] transition cursor-pointer shadow-2xs"
                   title="Export table to CSV"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export CSV</span>
                 </button>
 
-                {/* Export PDF */}
                 <button
                   type="button"
                   onClick={handleExportPdf}
-                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 hover:bg-[var(--bg-supporting)] hover:border-[var(--border-input)] text-xs font-semibold text-[var(--text-primary)] transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] hover:border-[var(--border-input)] text-xs font-semibold text-[var(--text-primary)] transition cursor-pointer shadow-2xs"
                   title="Export formatted PDF report"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>Export PDF</span>
                 </button>
 
-                {/* Divider */}
                 <div className="h-5 w-px bg-[var(--border-surface)] mx-0.5 hidden sm:block" />
 
-                {/* Previous Day (<) & Next Day (>) Buttons */}
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() =>
                       setSelectedTableDate((prev) => shiftIsoDate(prev, -1))
                     }
-                    className="h-9 w-9 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition cursor-pointer"
+                    className="h-9 w-9 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition cursor-pointer shadow-2xs"
                     title="Previous Day"
                     aria-label="Previous Day"
                   >
@@ -2007,7 +1853,7 @@ export default function NutritionPage() {
                     onClick={() =>
                       setSelectedTableDate((prev) => shiftIsoDate(prev, 1))
                     }
-                    className="h-9 w-9 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition cursor-pointer"
+                    className="h-9 w-9 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition cursor-pointer shadow-2xs"
                     title="Next Day"
                     aria-label="Next Day"
                   >
@@ -2017,8 +1863,8 @@ export default function NutritionPage() {
               </div>
             </div>
 
-            {/* Table with Separated 8 Nutrient Columns (No Date/Time & No Category Columns) */}
-            <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl overflow-hidden shadow-2xs transition-colors">
+            {/* Table with Separated 8 Nutrient Columns + Action Delete */}
+            <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl overflow-visible shadow-2xs transition-colors">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
@@ -2034,86 +1880,133 @@ export default function NutritionPage() {
                       <th className="py-3 px-3 text-right">Carbs</th>
                       <th className="py-3 px-3 text-right">Water</th>
                       <th className="py-3 px-3.5 text-center">Photo</th>
+                      <th className="py-3 px-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-surface)]">
                     {logsForSelectedDate.length > 0 ? (
-                      logsForSelectedDate.map((log) => (
-                        <tr
-                          key={log.id}
-                          className="hover:bg-[var(--bg-supporting)]/60 transition-colors text-[0.76rem]"
-                        >
-                          <td className="py-3.5 px-3.5 whitespace-nowrap">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border-surface)] text-[0.65rem] font-semibold bg-[var(--bg-supporting)] text-[var(--text-primary)]">
-                              {log.mealTime}
-                            </span>
-                          </td>
+                      logsForSelectedDate.map((log) => {
+                        const isMenuOpen = openActionRowId === log.id;
 
-                          <td className="py-3.5 px-3.5 min-w-[210px]">
-                            <p className="font-bold text-[var(--text-primary)]">
-                              {log.mealTitle}
-                            </p>
-                            <p className="text-[0.68rem] text-[var(--text-muted)] mt-0.5 truncate max-w-[260px]">
-                              {log.itemsSummary}
-                            </p>
-                          </td>
+                        return (
+                          <tr
+                            key={log.id}
+                            className="hover:bg-[var(--bg-supporting)]/60 transition-colors text-[0.76rem]"
+                          >
+                            <td className="py-3.5 px-3.5 whitespace-nowrap">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full border border-[var(--border-surface)] text-[0.65rem] font-semibold bg-[var(--bg-supporting)] text-[var(--text-primary)]">
+                                {log.mealTime}
+                              </span>
+                            </td>
 
-                          <td className="py-3.5 px-3 text-right font-bold text-[var(--text-primary)] whitespace-nowrap tabular-nums">
-                            {log.proteinG} g
-                          </td>
-                          <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
-                            {log.fatG} g
-                          </td>
-                          <td className="py-3.5 px-3 text-right font-bold text-[var(--text-primary)] whitespace-nowrap tabular-nums">
-                            {log.calories} kcal
-                          </td>
-                          <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
-                            {log.fiberG} g
-                          </td>
-                          <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
-                            {log.sugarG} g
-                          </td>
-                          <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
-                            {log.sodiumMg} mg
-                          </td>
-                          <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
-                            {log.carbsG} g
-                          </td>
-                          <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
-                            {log.waterMl} ml
-                          </td>
+                            <td className="py-3.5 px-3.5 min-w-[210px]">
+                              <p className="font-bold text-[var(--text-primary)]">
+                                {log.mealTitle}
+                              </p>
+                              <p className="text-[0.68rem] text-[var(--text-muted)] mt-0.5 truncate max-w-[260px]">
+                                {log.itemsSummary}
+                              </p>
+                            </td>
 
-                          <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setImgError(false);
-                                setSelectedPhotoMeal(log);
-                              }}
-                              title="View AI food photo"
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] hover:border-[var(--text-primary)] text-[var(--text-primary)] text-[0.68rem] font-semibold transition cursor-pointer"
-                            >
-                              <Camera className="w-3 h-3" />
-                              <span>Photo</span>
-                            </button>
-                          </td>
-                        </tr>
-                      ))
+                            <td className="py-3.5 px-3 text-right font-bold text-[var(--text-primary)] whitespace-nowrap tabular-nums">
+                              {log.proteinG} g
+                            </td>
+                            <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
+                              {log.fatG} g
+                            </td>
+                            <td className="py-3.5 px-3 text-right font-bold text-[var(--text-primary)] whitespace-nowrap tabular-nums">
+                              {log.calories} kcal
+                            </td>
+                            <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
+                              {log.fiberG} g
+                            </td>
+                            <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
+                              {log.sugarG} g
+                            </td>
+                            <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
+                              {log.sodiumMg} mg
+                            </td>
+                            <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
+                              {log.carbsG} g
+                            </td>
+                            <td className="py-3.5 px-3 text-right text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
+                              {log.waterMl} ml
+                            </td>
+
+                            <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setImgError(false);
+                                  setSelectedPhotoMeal(log);
+                                }}
+                                title="View meal photo"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] hover:border-[var(--text-primary)] text-[var(--text-primary)] text-[0.68rem] font-semibold transition cursor-pointer"
+                              >
+                                <Camera className="w-3 h-3" />
+                                <span>Photo</span>
+                              </button>
+                            </td>
+
+                            {/* Tombol Titik Tiga Hapus Baris */}
+                            <td className="py-3.5 px-3 text-right relative">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenActionRowId((prev) =>
+                                    prev === log.id ? null : log.id
+                                  );
+                                }}
+                                aria-label="Meal actions"
+                                className="p-1.5 rounded-lg hover:bg-[var(--bg-supporting)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer"
+                              >
+                                <MoreHorizontal className="w-4 h-4" />
+                              </button>
+
+                              {isMenuOpen && (
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="absolute right-4 mt-1 w-40 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] shadow-xl p-1 z-50 text-left animate-in fade-in zoom-in-95 duration-100"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenActionRowId(null);
+                                      setMealToDelete(log);
+                                    }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5 text-[var(--icon-important)]" />
+                                    <span>Delete Row</span>
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
                     ) : (
                       <tr>
                         <td
-                          colSpan={11}
-                          className="py-10 px-4 text-center text-xs text-[var(--text-muted)]"
+                          colSpan={12}
+                          className="py-12 px-4 text-center text-xs text-[var(--text-muted)]"
                         >
-                          No meal logs recorded on{" "}
-                          {formatScheduleStyleDate(selectedTableDate)}. Use the
-                          arrow buttons above to view 29–31 October 2026.
+                          <div className="flex flex-col items-center justify-center gap-2">
+                            <p className="font-semibold text-[var(--text-primary)]">
+                              No meal logs recorded on{" "}
+                              {formatScheduleStyleDate(selectedTableDate)}
+                            </p>
+                            <p className="text-[0.7rem] text-[var(--text-muted)]">
+                              Click &ldquo;Log Meal (Multi-Item)&rdquo; in the
+                              top right to add a meal entry manually.
+                            </p>
+                          </div>
                         </td>
                       </tr>
                     )}
                   </tbody>
 
-                  {/* Daily Summary Footer Row */}
                   {logsForSelectedDate.length > 0 && (
                     <tfoot>
                       <tr className="border-t-2 border-[var(--border-input)] bg-[var(--bg-supporting)]/75 text-[0.74rem] font-bold text-[var(--text-primary)]">
@@ -2144,7 +2037,10 @@ export default function NutritionPage() {
                         <td className="py-3 px-3 text-right tabular-nums">
                           {tableDayTotals.water} ml
                         </td>
-                        <td className="py-3 px-3.5 text-center text-[0.65rem] text-[var(--text-muted)]">
+                        <td
+                          colSpan={2}
+                          className="py-3 px-3.5 text-center text-[0.65rem] text-[var(--text-muted)]"
+                        >
                           —
                         </td>
                       </tr>
@@ -2158,7 +2054,450 @@ export default function NutritionPage() {
       )}
 
       {/* =====================================================================
-          MODAL 1: EDIT PERSONAL BODY PROFILE & NUTRITION GOALS
+          MODAL 1: MANUAL LOG MEAL (MULTI-ITEM) POPUP
+         ===================================================================== */}
+      {showLogMealModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="log-meal-modal-title"
+          onClick={() => setShowLogMealModal(false)}
+          className="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-150 select-none"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xl rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] p-6 shadow-2xl flex flex-col gap-5 max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border-surface)]">
+              <div>
+                <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                  MANUAL NUTRITION ENTRY
+                </p>
+                <h3
+                  id="log-meal-modal-title"
+                  className="text-base font-bold text-[var(--text-primary)] mt-0.5"
+                >
+                  Log Meal (Multi-Item)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLogMealModal(false)}
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {mealFormError && (
+              <div className="rounded-xl border border-[var(--border-input)] bg-[var(--bg-supporting)] p-3 text-xs font-medium text-[var(--text-primary)] flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{mealFormError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleLogMealSubmit} className="flex flex-col gap-4">
+              {/* Meal Time Selector */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                  Meal Time
+                </label>
+                <div className="grid grid-cols-4 gap-2 p-1 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)]">
+                  {(
+                    ["Breakfast", "Lunch", "Dinner", "Snack"] as MealTimeType[]
+                  ).map((mTime) => (
+                    <button
+                      key={mTime}
+                      type="button"
+                      onClick={() => setMealTimeInput(mTime)}
+                      className={`py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        mealTimeInput === mTime
+                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-2xs"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {mTime}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Date, Time & Main Meal Title */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-4 flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Date
+                  </label>
+                  <input
+                    type="date"
+                    value={mealDateInput}
+                    onChange={(e) => setMealDateInput(e.target.value)}
+                    required
+                    className="w-full h-10 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
+                  />
+                </div>
+
+                <div className="sm:col-span-3 flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Time (WIB)
+                  </label>
+                  <input
+                    type="time"
+                    value={mealClockInput}
+                    onChange={(e) => setMealClockInput(e.target.value)}
+                    required
+                    className="w-full h-10 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                  />
+                </div>
+
+                <div className="sm:col-span-5 flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Meal Title
+                  </label>
+                  <input
+                    type="text"
+                    value={mealTitleInput}
+                    onChange={(e) => setMealTitleInput(e.target.value)}
+                    placeholder="e.g. Chicken Breast & White Rice"
+                    required
+                    className="w-full h-10 rounded-xl border border-[var(--border-input)] bg-transparent px-3.5 text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+
+              {/* Multi-Item Food Breakdown Builder */}
+              <div className="flex flex-col gap-2 pt-1 border-t border-[var(--border-surface)]">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-[var(--text-primary)]">
+                    Food Items in This Meal
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddSubItemRow}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Item</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-col gap-2 max-h-36 overflow-y-auto pr-1">
+                  {subItems.map((item, idx) => (
+                    <div key={item.id} className="flex items-center gap-2">
+                      <span className="w-6 h-9 rounded-lg bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[0.65rem] font-bold text-[var(--text-muted)] flex items-center justify-center shrink-0">
+                        {idx + 1}
+                      </span>
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) =>
+                          setSubItems((prev) =>
+                            prev.map((row) =>
+                              row.id === item.id
+                                ? { ...row, name: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        placeholder="Food item (e.g. Grilled Chicken Breast)"
+                        className="flex-1 h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)]"
+                      />
+                      <input
+                        type="text"
+                        value={item.portion}
+                        onChange={(e) =>
+                          setSubItems((prev) =>
+                            prev.map((row) =>
+                              row.id === item.id
+                                ? { ...row, portion: e.target.value }
+                                : row
+                            )
+                          )
+                        }
+                        placeholder="Portion (e.g. 150g)"
+                        className="w-28 h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)]"
+                      />
+                      {subItems.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSubItemRow(item.id)}
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 8 Nutrient Inputs */}
+              <div className="flex flex-col gap-2.5 pt-2 border-t border-[var(--border-surface)]">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-[var(--text-primary)]">
+                    Nutrition &amp; Macro Values
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAutoCalcCaloriesFromMacros}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg-supporting)] border border-[var(--border-surface)] hover:border-[var(--text-primary)] text-[0.68rem] font-semibold text-[var(--text-primary)] transition cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>Auto-calc kcal from P/C/F</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[0.68rem] font-semibold text-[var(--text-secondary)] mb-1">
+                      Protein (g)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={proteinInput}
+                      onChange={(e) => setProteinInput(e.target.value)}
+                      placeholder="0"
+                      className="w-full h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[0.68rem] font-semibold text-[var(--text-secondary)] mb-1">
+                      Fat (g)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={fatInput}
+                      onChange={(e) => setFatInput(e.target.value)}
+                      placeholder="0"
+                      className="w-full h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[0.68rem] font-semibold text-[var(--text-secondary)] mb-1">
+                      Calories (kcal)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={caloriesInput}
+                      onChange={(e) => setCaloriesInput(e.target.value)}
+                      placeholder="Auto / 0"
+                      className="w-full h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[0.68rem] font-semibold text-[var(--text-secondary)] mb-1">
+                      Fiber (g)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={fiberInput}
+                      onChange={(e) => setFiberInput(e.target.value)}
+                      placeholder="0"
+                      className="w-full h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[0.68rem] font-semibold text-[var(--text-secondary)] mb-1">
+                      Sugar (g)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={sugarInput}
+                      onChange={(e) => setSugarInput(e.target.value)}
+                      placeholder="0"
+                      className="w-full h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[0.68rem] font-semibold text-[var(--text-secondary)] mb-1">
+                      Sodium (mg)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={sodiumInput}
+                      onChange={(e) => setSodiumInput(e.target.value)}
+                      placeholder="0"
+                      className="w-full h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[0.68rem] font-semibold text-[var(--text-secondary)] mb-1">
+                      Carbs (g)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={carbsInput}
+                      onChange={(e) => setCarbsInput(e.target.value)}
+                      placeholder="0"
+                      className="w-full h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[0.68rem] font-semibold text-[var(--text-secondary)] mb-1">
+                      Water (ml)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={waterInput}
+                      onChange={(e) => setWaterInput(e.target.value)}
+                      placeholder="250"
+                      className="w-full h-9 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-bold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Optional Meal Photo Upload */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                  Meal Photo (Optional)
+                </label>
+                <input
+                  ref={mealPhotoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    handleMealPhotoChange(e.target.files?.[0] || null)
+                  }
+                  className="hidden"
+                />
+                <div
+                  onClick={() => mealPhotoInputRef.current?.click()}
+                  className="rounded-xl border border-dashed border-[var(--border-input)] bg-[var(--bg-supporting)]/40 hover:bg-[var(--bg-supporting)] p-3 flex items-center justify-between cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <UploadCloud className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                    <span className="text-xs text-[var(--text-secondary)] truncate">
+                      {mealPhotoFileName
+                        ? `Attached: ${mealPhotoFileName}`
+                        : "Click to upload meal photo (or use automatic preview)"}
+                    </span>
+                  </div>
+                  {mealPhotoDataUrl && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMealPhotoDataUrl(null);
+                        setMealPhotoFileName(null);
+                      }}
+                      className="text-[0.68rem] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] underline"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-surface)]">
+                <button
+                  type="button"
+                  onClick={() => setShowLogMealModal(false)}
+                  className="px-4 h-9 rounded-xl border border-[var(--border-input)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingMeal}
+                  className="px-4 h-9 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+                >
+                  {isSubmittingMeal ? "Saving..." : "Save Meal Log"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODAL 2: KONFIRMASI HAPUS BARIS MEAL LOG
+         ===================================================================== */}
+      {mealToDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setMealToDelete(null)}
+          className="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-150 select-none"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] p-6 shadow-2xl flex flex-col gap-4 animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-start justify-between">
+              <div className="w-10 h-10 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center">
+                <Trash2 className="w-4 h-4 text-[var(--icon-important)]" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setMealToDelete(null)}
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <h3 className="text-base font-bold text-[var(--text-primary)]">
+                Delete Meal Record?
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                Are you sure you want to delete{" "}
+                <strong className="text-[var(--text-primary)]">
+                  {mealToDelete.mealTitle}
+                </strong>{" "}
+                ({mealToDelete.calories} kcal)? Daily nutrition totals will be
+                updated automatically.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isDeletingMeal}
+                onClick={() => setMealToDelete(null)}
+                className="flex-1 h-9 rounded-xl border border-[var(--border-input)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingMeal}
+                onClick={handleConfirmDeleteMeal}
+                className="flex-1 h-9 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+              >
+                {isDeletingMeal ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MODAL 3: EDIT PERSONAL BODY PROFILE & NUTRITION GOALS
          ===================================================================== */}
       {showGoalsModal && (
         <div
@@ -2194,7 +2533,6 @@ export default function NutritionPage() {
             </div>
 
             <form onSubmit={handleSaveGoals} className="flex flex-col gap-5">
-              {/* Part 1: Personal Physical Profile */}
               <div className="flex flex-col gap-3">
                 <p className="text-xs font-bold text-[var(--text-primary)]">
                   1. Personal Body Metrics
@@ -2315,7 +2653,6 @@ export default function NutritionPage() {
                 </div>
               </div>
 
-              {/* Part 2: Daily Nutrition Targets & Maximum Limits */}
               <div className="flex flex-col gap-3 pt-3 border-t border-[var(--border-surface)]">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold text-[var(--text-primary)]">
@@ -2513,9 +2850,10 @@ export default function NutritionPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-4 h-9 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold transition cursor-pointer"
+                    disabled={isSavingGoals}
+                    className="px-4 h-9 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold transition cursor-pointer disabled:opacity-60"
                   >
-                    Save Profile &amp; Goals
+                    {isSavingGoals ? "Saving..." : "Save Profile & Goals"}
                   </button>
                 </div>
               </div>
@@ -2525,7 +2863,7 @@ export default function NutritionPage() {
       )}
 
       {/* =====================================================================
-          MODAL 2: DUMMY AI FOOD PHOTO POPUP (SAAT TOMBOL PHOTO DIKLIK)
+          MODAL 4: FOOD PHOTO POPUP (SAAT TOMBOL PHOTO DIKLIK)
          ===================================================================== */}
       {selectedPhotoMeal && (
         <div
@@ -2539,7 +2877,6 @@ export default function NutritionPage() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-md rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] p-5 shadow-2xl flex flex-col gap-4 animate-in zoom-in-95 duration-150"
           >
-            {/* Header */}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
@@ -2547,7 +2884,7 @@ export default function NutritionPage() {
                 </div>
                 <div>
                   <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                    AI MEAL PHOTO LOG · {selectedPhotoMeal.logCode}
+                    MEAL PHOTO LOG · {selectedPhotoMeal.logCode}
                   </p>
                   <h3
                     id="food-photo-modal-title"
@@ -2568,9 +2905,8 @@ export default function NutritionPage() {
               </button>
             </div>
 
-            {/* Dummy Food Photo Container with Automatic SVG Fallback */}
             <div className="relative w-full h-60 rounded-xl overflow-hidden border border-[var(--border-surface)] bg-[var(--bg-supporting)] flex items-center justify-center">
-              {!imgError ? (
+              {!imgError && selectedPhotoMeal.photoUrl ? (
                 <img
                   src={selectedPhotoMeal.photoUrl}
                   alt={selectedPhotoMeal.mealTitle}
@@ -2584,12 +2920,11 @@ export default function NutritionPage() {
                     {selectedPhotoMeal.mealTitle}
                   </p>
                   <p className="text-[0.68rem] text-[var(--text-muted)] mt-0.5">
-                    Dummy AI Meal Photo Preview
+                    Meal Photo Preview
                   </p>
                 </div>
               )}
 
-              {/* Overlay Badge */}
               <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-xs text-white text-[0.65rem] font-semibold flex items-center gap-1.5">
                 <Sparkles className="w-3 h-3" />
                 <span>
@@ -2603,7 +2938,6 @@ export default function NutritionPage() {
               </div>
             </div>
 
-            {/* AI Caption & Detected Nutrients */}
             <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 p-3.5 flex flex-col gap-2">
               <p className="text-xs font-semibold text-[var(--text-primary)]">
                 {selectedPhotoMeal.photoCaption}
@@ -2648,10 +2982,7 @@ export default function NutritionPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-[0.65rem] text-[var(--text-muted)]">
-                Uploaded via PELITA AI Quick Assistant
-              </span>
+            <div className="flex items-center justify-end pt-1">
               <button
                 type="button"
                 onClick={() => setSelectedPhotoMeal(null)}

@@ -1,115 +1,248 @@
+// src/app/(auth)/forgot-password/page.tsx
 "use client";
 
-import { Wallet } from "lucide-react";
+import { useState } from "react";
+import { KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle } from "lucide-react";
 import Link from "next/link";
+import { Loader } from "@/components/ui/loader";
 
 export default function ForgotPasswordPage() {
+  const [email, setEmail] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
+  const [step, setStep] = useState<"request" | "reset" | "done">("request");
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  async function handleRequestReset(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (!email.trim()) {
+      setErrorMsg("Please enter your email address.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Unable to verify email.");
+        return;
+      }
+
+      setInfoMsg(data.message);
+      setStep("reset");
+    } catch {
+      setErrorMsg("Network error while connecting to server.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleConfirmNewPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+
+    if (
+      newPassword.length < 8 ||
+      !/[A-Za-z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword)
+    ) {
+      setErrorMsg(
+        "Password must be at least 8 characters with letters and numbers."
+      );
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setErrorMsg("New password and confirmation do not match.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim(),
+          newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Failed to reset local password.");
+        return;
+      }
+
+      setInfoMsg(data.message);
+      setStep("done");
+    } catch {
+      setErrorMsg("Network error while updating password.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   return (
-    <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-black/5 p-7 flex flex-col gap-5">
-        {/* Icon banner */}
-        <div className="w-full h-20 bg-[#efefee] rounded-xl flex items-center justify-center border">
-          <Wallet
-            className="w-7 h-7 text-foreground/40"
-            strokeWidth={1.5}
-          />
-        </div>
+    <div className="w-full max-w-sm bg-[var(--surface)] rounded-2xl shadow-sm border border-[var(--border-surface)] p-7 flex flex-col gap-5 transition-colors duration-200">
+      {/* Icon banner */}
+      <div className="w-full h-20 bg-[var(--bg-supporting)] rounded-xl flex items-center justify-center border border-[var(--border-surface)] transition-colors">
+        <KeyRound
+          className="w-7 h-7 text-[var(--text-muted)]"
+          strokeWidth={1.5}
+        />
+      </div>
 
-        {/* Label + Title */}
-        <div>
-          <p className="text-[0.6rem] tracking-[0.18em] uppercase text-foreground/40 font-medium mb-1">
-            Let&apos;s get you back
-          </p>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Reset Password
-          </h2>
-          <p className="text-xs text-foreground/45 mt-1">
-            We&apos;ll send a single-use reset link to your email.
-          </p>
-        </div>
+      {/* Label + Title */}
+      <div>
+        <p className="text-[0.6rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-medium mb-1">
+          LOCAL ACCOUNT RECOVERY
+        </p>
+        <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          Reset Local Password
+        </h2>
+        <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+          Updates your Local Account password while keeping your linked Google
+          OAuth sign-in intact.
+        </p>
+      </div>
 
-        {/* Form */}
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => e.preventDefault()}
-        >
-          {/* Email */}
+      {errorMsg && (
+        <div className="rounded-xl border border-[var(--border-input)] bg-[var(--bg-supporting)] p-3 text-xs text-[var(--text-primary)] flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[var(--icon-important)]" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {infoMsg && (
+        <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/70 p-3 text-xs text-[var(--text-secondary)] flex items-start gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[var(--icon-important)]" />
+          <span>{infoMsg}</span>
+        </div>
+      )}
+
+      {step === "request" && (
+        <form className="flex flex-col gap-4" onSubmit={handleRequestReset}>
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="forgot-email"
-              className="text-xs font-medium text-foreground/70"
+              className="text-xs font-medium text-[var(--text-secondary)]"
             >
               Email Address
             </label>
+            <input
+              id="forgot-email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+              className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="w-full h-11 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+          >
+            {isLoading ? (
+              <Loader mode="inline" size="xs" label="Verifying..." />
+            ) : (
+              "Continue to Reset Password"
+            )}
+          </button>
+        </form>
+      )}
+
+      {step === "reset" && (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={handleConfirmNewPassword}
+        >
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-[var(--text-secondary)]">
+              New Local Password
+            </label>
             <div className="relative flex items-center">
-              <span className="absolute left-3 text-foreground/30">
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 15 15"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <rect
-                    x="1"
-                    y="2.5"
-                    width="13"
-                    height="10"
-                    rx="1.5"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d="M1 4.5L7.5 8.5L14 4.5"
-                    stroke="currentColor"
-                    strokeWidth="1.2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
               <input
-                id="forgot-email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                className="w-full h-10 rounded-lg border border-black/10 bg-transparent pl-9 pr-3 text-sm text-foreground placeholder:text-foreground/30 outline-none focus:border-foreground/30 focus:ring-2 focus:ring-foreground/10 transition"
+                type={showPassword ? "text" : "password"}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Min. 8 chars (letters & numbers)"
+                required
+                className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent pl-3.5 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
             </div>
           </div>
 
-          {/* Send Reset Link button */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-[var(--text-secondary)]">
+              Confirm New Local Password
+            </label>
+            <input
+              type={showPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Repeat new password"
+              required
+              className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
+            />
+          </div>
+
           <button
-            id="forgot-submit"
             type="submit"
-            className="w-full h-11 rounded-xl bg-foreground text-background text-sm font-semibold flex items-center justify-center gap-2 hover:bg-foreground/85 active:translate-y-px transition-all"
+            disabled={isLoading}
+            className="w-full h-11 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
           >
-            Send Reset Link
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 14 14"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M2 7h10M8 3l4 4-4 4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            {isLoading ? (
+              <Loader mode="inline" size="xs" label="Updating..." />
+            ) : (
+              "Save New Local Password"
+            )}
           </button>
         </form>
+      )}
 
-        {/* Back to Sign In */}
-        <p className="text-center text-xs text-foreground/40">
-          <Link
-            href="/sign-in"
-            className="text-foreground/60 hover:text-foreground transition"
-          >
-            Back to Sign In
-          </Link>
-        </p>
+      {step === "done" && (
+        <Link
+          href="/sign-in"
+          className="w-full h-11 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-sm font-semibold flex items-center justify-center transition"
+        >
+          Go to Sign In
+        </Link>
+      )}
+
+      <p className="text-center text-xs text-[var(--text-muted)]">
+        <Link
+          href="/sign-in"
+          className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium transition"
+        >
+          Back to Sign In
+        </Link>
+      </p>
     </div>
   );
 }

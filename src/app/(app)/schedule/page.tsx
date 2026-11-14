@@ -1,7 +1,7 @@
 // src/app/(app)/schedule/page.tsx
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import {
   Plus,
   Calendar as CalendarIcon,
@@ -9,18 +9,17 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  Bell,
-  Repeat,
-  Tag,
+  Check,
   CheckCircle2,
+  AlertCircle,
   X,
   CalendarDays,
+  Trash2,
 } from "lucide-react";
+import { Loader } from "@/components/ui/loader";
 
 type PriorityLevel = "not_important" | "important" | "very_important";
-type AgendaStatus = "Scheduled" | "In Progress" | "Completed";
-type PeriodFilter = "today" | "week" | "month" | "all";
+type PeriodFilter = "overdue" | "week" | "month" | "all";
 
 interface ScheduleAgenda {
   id: string;
@@ -28,16 +27,13 @@ interface ScheduleAgenda {
   description: string;
   /** Format YYYY-MM-DD */
   date: string;
-  startTime: string;
-  endTime?: string;
+  /** Waktu pasti HH:mm (contoh: "13:00") */
+  time: string;
   priority: PriorityLevel;
-  category: string;
-  status: AgendaStatus;
-  reminder: string;
-  recurrence?: string;
+  isCompleted: boolean;
 }
 
-// Identitas warna HANYA pada dot (menggunakan warna dominan gelap)
+// Identitas warna HANYA pada dot untuk agenda yang belum selesai
 const PRIORITY_CONFIG: Record<
   PriorityLevel,
   {
@@ -59,149 +55,8 @@ const PRIORITY_CONFIG: Record<
   },
 };
 
-// Tanggal acuan saat ini: 31 Oktober 2026
-const TODAY_ANCHOR_STR = "2026-10-31";
-const TODAY_YEAR = 2026;
-const TODAY_MONTH = 9; // 0-indexed (9 = October)
-const TODAY_DAY = 31;
-
-const SAMPLE_AGENDAS: ScheduleAgenda[] = [
-  {
-    id: "ag-1",
-    title: "Morning Mobility & Stretching",
-    description:
-      "Light 20-minute stretching routine before starting daily tasks.",
-    date: "2026-10-12",
-    startTime: "07:30",
-    endTime: "07:50",
-    priority: "not_important",
-    category: "Health",
-    status: "Completed",
-    reminder: "30 mins before",
-  },
-  {
-    id: "ag-2",
-    title: "Team Project Sync",
-    description:
-      "Weekly alignment on PELITA Sprint 3 deliverables and database schema.",
-    date: "2026-10-14",
-    startTime: "13:00",
-    endTime: "14:00",
-    priority: "important",
-    category: "Work",
-    status: "Completed",
-    reminder: "1 hour before",
-    recurrence: "Weekly on Wednesdays",
-  },
-  {
-    id: "ag-3",
-    title: "Night Hackathon Session",
-    description:
-      "Cross-midnight coding sprint for OCR receipt parser & Zod validation.",
-    date: "2026-10-16",
-    startTime: "22:00",
-    endTime: "01:30 (+1d)",
-    priority: "very_important",
-    category: "Engineering",
-    status: "Completed",
-    reminder: "1 hour before",
-  },
-  {
-    id: "ag-4",
-    title: "Personal Finance & Wallet Audit",
-    description:
-      "Reconcile Cash Wallet and Bank BCA balances for October.",
-    date: "2026-10-24",
-    startTime: "19:30",
-    endTime: "20:15",
-    priority: "important",
-    category: "Finance",
-    status: "Completed",
-    reminder: "1 hour before",
-  },
-  // === 2 AGENDA BERBEDA PADA TANGGAL 31 OKTOBER 2026 ===
-  {
-    id: "ag-5",
-    title: "Sprint 3 Architecture & UI Review",
-    description:
-      "Review Schedule, Finance, and Nutrition monochrome light/dark theme implementation.",
-    date: "2026-10-31",
-    startTime: "13:30",
-    endTime: "15:00",
-    priority: "important",
-    category: "Engineering",
-    status: "In Progress",
-    reminder: "1 hour before (Default)",
-    recurrence: "Weekly on Saturdays",
-  },
-  {
-    id: "ag-6",
-    title: "IMPAL Final Report Submission",
-    description:
-      "Submit complete DPPL, SKPL, and DUPL documentation package before midnight deadline.",
-    date: "2026-10-31",
-    startTime: "23:59",
-    priority: "very_important",
-    category: "Academic",
-    status: "Scheduled",
-    reminder: "2 hours before",
-  },
-  // === AGENDA UNTUK PERIODE 1 MINGGU & 1 BULAN KE DEPAN (NOVEMBER 2026) ===
-  {
-    id: "ag-7",
-    title: "Grocery Restock & Meal Prep",
-    description:
-      "Buy chicken breast, brown rice, and vegetables for weekly nutrition target.",
-    date: "2026-11-02",
-    startTime: "09:00",
-    endTime: "10:30",
-    priority: "not_important",
-    category: "Nutrition",
-    status: "Scheduled",
-    reminder: "1 hour before",
-    recurrence: "Weekly on Mondays",
-  },
-  {
-    id: "ag-8",
-    title: "Routine Dental & Health Checkup",
-    description:
-      "6-month dental cleaning and general consultation at Klinik Medika.",
-    date: "2026-11-05",
-    startTime: "16:00",
-    endTime: "17:00",
-    priority: "important",
-    category: "Health",
-    status: "Scheduled",
-    reminder: "1 hour before",
-  },
-  {
-    id: "ag-9",
-    title: "Home Server Tailscale & Docker Maintenance",
-    description:
-      "Update Ubuntu 24.04 packages, verify pg-boss worker queue, and check PostgreSQL volume.",
-    date: "2026-11-14",
-    startTime: "20:00",
-    endTime: "21:30",
-    priority: "very_important",
-    category: "System",
-    status: "Scheduled",
-    reminder: "1 hour before",
-    recurrence: "Monthly on the 14th",
-  },
-  {
-    id: "ag-10",
-    title: "Monthly Book Club & Coffee",
-    description:
-      "Casual discussion on software craftsmanship and personal productivity.",
-    date: "2026-11-22",
-    startTime: "15:00",
-    endTime: "16:30",
-    priority: "not_important",
-    category: "Personal",
-    status: "Scheduled",
-    reminder: "30 mins before",
-  },
-];
+// Warna dot abu-abu untuk agenda yang sudah ditandai selesai (Completed) pada Calendar View
+const COMPLETED_DOT_CLASS = "bg-zinc-400 dark:bg-zinc-500";
 
 const MONTH_NAMES = [
   "January",
@@ -239,8 +94,21 @@ function formatDateKey(year: number, monthIndex: number, day: number): string {
   return `${year}-${m}-${d}`;
 }
 
+function getTodayIsoString(): string {
+  const now = new Date();
+  return formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function getCurrentTimeHm(): string {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, "0");
+  const m = String(now.getMinutes()).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
 function formatReadableDate(dateStr: string): string {
   const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return dateStr;
   const dateObj = new Date(y, m - 1, d);
   return dateObj.toLocaleDateString("en-GB", {
     weekday: "long",
@@ -250,16 +118,48 @@ function formatReadableDate(dateStr: string): string {
   });
 }
 
+// Mengecek apakah suatu agenda sudah melewati batas waktu (Overdue) dan belum selesai
+function checkIsAgendaOverdue(
+  agenda: ScheduleAgenda,
+  nowDateIso: string,
+  nowTimeHm: string
+): boolean {
+  if (agenda.isCompleted) return false;
+  if (agenda.date < nowDateIso) return true;
+  if (agenda.date === nowDateIso && agenda.time < nowTimeHm) return true;
+  return false;
+}
+
 export default function SchedulePage() {
   const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
 
-  // State Kalender Dinamis (Default: Oktober 2026)
-  const [currentYear, setCurrentYear] = useState<number>(TODAY_YEAR);
-  const [currentMonth, setCurrentMonth] = useState<number>(TODAY_MONTH);
+  // Waktu saat ini (Real-time WIB)
+  const [todayIso, setTodayIso] = useState<string>(() => getTodayIsoString());
+  const [nowTimeHm, setNowTimeHm] = useState<string>(() => getCurrentTimeHm());
+
+  const todayParts = useMemo(() => {
+    const [y, m, d] = todayIso.split("-").map(Number);
+    return {
+      year: y || 2026,
+      monthIndex: (m || 1) - 1,
+      day: d || 1,
+    };
+  }, [todayIso]);
+
+  // State Kalender Dinamis
+  const [currentYear, setCurrentYear] = useState<number>(todayParts.year);
+  const [currentMonth, setCurrentMonth] = useState<number>(
+    todayParts.monthIndex
+  );
+
+  // Data Agenda dari Database PostgreSQL
+  const [agendas, setAgendas] = useState<ScheduleAgenda[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState<boolean>(true);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   // State Quick Month & Year Picker Popover
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerYear, setPickerYear] = useState<number>(TODAY_YEAR);
+  const [pickerYear, setPickerYear] = useState<number>(todayParts.year);
   const pickerRef = useRef<HTMLDivElement>(null);
 
   // State Filter Prioritas & Periode Waktu (List View)
@@ -268,8 +168,49 @@ export default function SchedulePage() {
   );
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("week");
 
-  // State Modal Popup Detail Tanggal (Hanya terbuka bila tanggal memiliki dot agenda)
+  // State Modal Popup Detail Tanggal (Terbuka saat klik tanggal ber-dot di Calendar View)
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
+
+  // State Modal Popup Buat New Agenda Manual
+  const [showNewAgendaModal, setShowNewAgendaModal] = useState<boolean>(false);
+  const [newTitle, setNewTitle] = useState<string>("");
+  const [newDescription, setNewDescription] = useState<string>("");
+  const [newDate, setNewDate] = useState<string>(() => getTodayIsoString());
+  const [newTime, setNewTime] = useState<string>("13:00");
+  const [newPriority, setNewPriority] = useState<PriorityLevel>("important");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSubmittingNew, setIsSubmittingNew] = useState<boolean>(false);
+
+  // Perbarui jam setiap 30 detik agar deteksi Overdue selalu akurat
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTodayIso(getTodayIsoString());
+      setNowTimeHm(getCurrentTimeHm());
+    }, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Ambil daftar agenda dari Backend API
+  const fetchAgendas = useCallback(async () => {
+    setIsLoadingData(true);
+    try {
+      const res = await fetch("/api/schedule", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.agendas)) {
+          setAgendas(data.agendas);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch schedule agendas:", err);
+    } finally {
+      setIsLoadingData(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAgendas();
+  }, [fetchAgendas]);
 
   // Tutup popover pemilih bulan/tahun saat klik di luar
   useEffect(() => {
@@ -285,11 +226,12 @@ export default function SchedulePage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Tutup modal detail agenda saat menekan Escape
+  // Tutup modal saat menekan Escape
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSelectedDateKey(null);
+        setShowNewAgendaModal(false);
         setPickerOpen(false);
       }
     };
@@ -297,14 +239,121 @@ export default function SchedulePage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  // Handler: Buat Agenda Baru secara Manual
+  function openNewAgendaPopup() {
+    setNewTitle("");
+    setNewDescription("");
+    setNewDate(todayIso);
+    setNewTime("13:00");
+    setNewPriority("important");
+    setFormError(null);
+    setShowNewAgendaModal(true);
+  }
+
+  async function handleCreateAgendaSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!newTitle.trim()) {
+      setFormError("Please enter an agenda title.");
+      return;
+    }
+    if (!newDate || !newTime) {
+      setFormError("Please select both a deadline date and exact time.");
+      return;
+    }
+
+    setIsSubmittingNew(true);
+    try {
+      const res = await fetch("/api/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          description: newDescription.trim(),
+          date: newDate,
+          time: newTime,
+          priority: newPriority,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setFormError(data.error || "Failed to create agenda.");
+        return;
+      }
+
+      if (Array.isArray(data.agendas)) {
+        setAgendas(data.agendas);
+      }
+      setShowNewAgendaModal(false);
+    } catch (err) {
+      console.error("Error creating agenda:", err);
+      setFormError("Network error while saving agenda.");
+    } finally {
+      setIsSubmittingNew(false);
+    }
+  }
+
+  // Handler: Tandai Agenda Selesai / Belum Selesai (Tetap di Database)
+  async function handleToggleComplete(
+    agenda: ScheduleAgenda,
+    e?: React.MouseEvent
+  ) {
+    if (e) e.stopPropagation();
+    setUpdatingId(agenda.id);
+    try {
+      const res = await fetch("/api/schedule", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: agenda.id,
+          isCompleted: !agenda.isCompleted,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.agendas)) {
+          setAgendas(data.agendas);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to update completion state:", err);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  // Handler: Hapus Agenda dari Database (di dalam Modal Detail)
+  async function handleDeleteAgenda(agendaId: string) {
+    setUpdatingId(agendaId);
+    try {
+      const res = await fetch(
+        `/api/schedule?id=${encodeURIComponent(agendaId)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.agendas)) {
+          setAgendas(data.agendas);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to delete agenda:", err);
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   // Filter agenda berdasarkan Priority
   const baseFilteredAgendas = useMemo(() => {
-    return SAMPLE_AGENDAS.filter((item) => {
+    return agendas.filter((item) => {
       return priorityFilter === "all" || item.priority === priorityFilter;
     });
-  }, [priorityFilter]);
+  }, [agendas, priorityFilter]);
 
-  // Peta agenda per tanggal (YYYY-MM-DD)
+  // Peta agenda per tanggal (YYYY-MM-DD) untuk Calendar View
+  // (Menyertakan yang sudah selesai maupun belum selesai; yang selesai dot-nya abu-abu)
   const agendasByDateMap = useMemo(() => {
     const map: Record<string, ScheduleAgenda[]> = {};
     for (const ag of baseFilteredAgendas) {
@@ -314,31 +363,48 @@ export default function SchedulePage() {
     return map;
   }, [baseFilteredAgendas]);
 
-  // Filter dan pengelompokan agenda untuk List View berdasarkan periode waktu
+  // Hitung total agenda Overdue (belum selesai & melewati deadline) untuk badge tab
+  const overdueCount = useMemo(() => {
+    return baseFilteredAgendas.filter((item) =>
+      checkIsAgendaOverdue(item, todayIso, nowTimeHm)
+    ).length;
+  }, [baseFilteredAgendas, todayIso, nowTimeHm]);
+
+  // Filter dan pengelompokan agenda untuk List View:
+  // - Agenda yang ditandai selesai (isCompleted === true) MENGHILANG dari List View
+  // - Tab "overdue": hanya menampilkan yang belum selesai & sudah lewat deadline
+  // - Tab "week": menampilkan agenda aktif dari hari ini s.d. 7 hari ke depan
+  // - Tab "month": menampilkan agenda aktif dari hari ini s.d. 30 hari ke depan
+  // - Tab "all": menampilkan SEMUA agenda yang belum selesai (termasuk yang Overdue)
   const groupedListAgendas = useMemo(() => {
-    const anchor = new Date(`${TODAY_ANCHOR_STR}T00:00:00`);
+    const anchor = new Date(`${todayIso}T00:00:00`);
     const next7 = new Date(anchor);
     next7.setDate(anchor.getDate() + 7);
     const next30 = new Date(anchor);
     next30.setDate(anchor.getDate() + 30);
 
-    const filtered = baseFilteredAgendas
+    const activeUncompleted = baseFilteredAgendas.filter(
+      (item) => !item.isCompleted
+    );
+
+    const filtered = activeUncompleted
       .filter((item) => {
+        const isOverdue = checkIsAgendaOverdue(item, todayIso, nowTimeHm);
         const itemDate = new Date(`${item.date}T00:00:00`);
-        if (periodFilter === "today") {
-          return item.date === TODAY_ANCHOR_STR;
+
+        if (periodFilter === "overdue") {
+          return isOverdue;
         }
         if (periodFilter === "week") {
-          return itemDate >= anchor && itemDate <= next7;
+          return !isOverdue && itemDate >= anchor && itemDate <= next7;
         }
         if (periodFilter === "month") {
-          return itemDate >= anchor && itemDate <= next30;
+          return !isOverdue && itemDate >= anchor && itemDate <= next30;
         }
+        // "all" (All Dates): tampilkan semua yang belum selesai termasuk yang Overdue
         return true;
       })
-      .sort((a, b) =>
-        `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`)
-      );
+      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
 
     const groups: Array<{ dateKey: string; items: ScheduleAgenda[] }> = [];
     for (const item of filtered) {
@@ -350,7 +416,7 @@ export default function SchedulePage() {
       }
     }
     return groups;
-  }, [baseFilteredAgendas, periodFilter]);
+  }, [baseFilteredAgendas, periodFilter, todayIso, nowTimeHm]);
 
   // Perhitungan Grid Kalender Bulanan (Senin = Kolom 0, Minggu = Kolom 6)
   const calendarCells = useMemo(() => {
@@ -386,12 +452,12 @@ export default function SchedulePage() {
           dayNumber: dayNum,
           dateKey: key,
           agendas: agendasByDateMap[key] || [],
-          isToday: key === TODAY_ANCHOR_STR,
+          isToday: key === todayIso,
         });
       }
     }
     return cells;
-  }, [currentYear, currentMonth, agendasByDateMap]);
+  }, [currentYear, currentMonth, agendasByDateMap, todayIso]);
 
   function handlePrevMonth() {
     if (currentMonth === 0) {
@@ -411,11 +477,10 @@ export default function SchedulePage() {
     }
   }
 
-  // Label di kiri atas kalender: secara default menampilkan "31 October 2026"
   const isViewingCurrentMonth =
-    currentYear === TODAY_YEAR && currentMonth === TODAY_MONTH;
+    currentYear === todayParts.year && currentMonth === todayParts.monthIndex;
   const headerDateLabel = isViewingCurrentMonth
-    ? `${TODAY_DAY} ${MONTH_NAMES[TODAY_MONTH]} ${TODAY_YEAR}`
+    ? `${todayParts.day} ${MONTH_NAMES[todayParts.monthIndex]} ${todayParts.year}`
     : `${MONTH_NAMES[currentMonth]} ${currentYear}`;
 
   const selectedDateAgendas = selectedDateKey
@@ -425,7 +490,7 @@ export default function SchedulePage() {
   return (
     <div className="w-full max-w-[1120px] mx-auto px-6 sm:px-8 py-7 flex flex-col gap-6 text-[var(--text-primary)]">
       {/* =====================================================================
-          1. PAGE HEADER & PRIMARY CTA
+          1. PAGE HEADER & PRIMARY CTA (+ NEW AGENDA)
          ===================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -442,6 +507,7 @@ export default function SchedulePage() {
 
         <button
           type="button"
+          onClick={openNewAgendaPopup}
           className="flex items-center gap-2 bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] px-4 py-2.5 rounded-xl text-xs font-semibold shadow-2xs active:translate-y-px transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
@@ -450,10 +516,9 @@ export default function SchedulePage() {
       </div>
 
       {/* =====================================================================
-          2. CONTROLS ROW: VIEW SWITCHER & PRIORITY FILTER ONLY
+          2. CONTROLS ROW: VIEW SWITCHER & PRIORITY FILTER
          ===================================================================== */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* View Mode Switcher */}
         <div className="inline-flex items-center bg-[var(--surface)] border border-[var(--border-surface)] rounded-xl p-1 text-xs font-medium text-[var(--text-secondary)] shadow-2xs">
           <button
             type="button"
@@ -479,10 +544,21 @@ export default function SchedulePage() {
           >
             <ListFilter className="w-3.5 h-3.5" />
             <span>List View</span>
+            {overdueCount > 0 && (
+              <span
+                className={`px-1.5 py-0.2 rounded-full text-[0.62rem] font-bold ${
+                  viewMode === "list"
+                    ? "bg-[var(--action-primary-text)] text-[var(--action-primary)]"
+                    : "bg-[var(--bg-supporting)] text-[var(--text-primary)] border border-[var(--border-surface)]"
+                }`}
+              >
+                {overdueCount}
+              </span>
+            )}
           </button>
         </div>
 
-        {/* Priority Filter Dropdown (Status dropdown removed) */}
+        {/* Priority Filter Dropdown */}
         <div className="relative">
           <select
             aria-label="Filter by priority"
@@ -505,11 +581,14 @@ export default function SchedulePage() {
           3. MAIN SCHEDULE CONTAINER
          ===================================================================== */}
       <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs transition-colors duration-200">
-        {viewMode === "calendar" ? (
+        {isLoadingData ? (
+          <div className="py-16 flex items-center justify-center">
+            <Loader mode="inline" label="Loading schedule..." />
+          </div>
+        ) : viewMode === "calendar" ? (
           <>
-            {/* Calendar Header: Unified Date/Quick Selector on Left, Prev/Next Only on Right */}
+            {/* Calendar Header */}
             <div className="flex items-center justify-between pb-4 border-b border-[var(--border-surface)]">
-              {/* Left: Unified "31 October 2026" Quick Year & Month Selector */}
               <div ref={pickerRef} className="relative">
                 <button
                   type="button"
@@ -531,10 +610,8 @@ export default function SchedulePage() {
                   />
                 </button>
 
-                {/* Popover Quick Month & Year Selector */}
                 {pickerOpen && (
                   <div className="absolute left-0 mt-2 w-64 rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] p-3.5 shadow-xl z-40 animate-in fade-in zoom-in-95 duration-150 select-none">
-                    {/* Year Switcher inside Popover */}
                     <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[var(--border-surface)]">
                       <button
                         type="button"
@@ -555,7 +632,6 @@ export default function SchedulePage() {
                       </button>
                     </div>
 
-                    {/* 12 Months Grid */}
                     <div className="grid grid-cols-3 gap-1.5">
                       {MONTH_SHORT.map((mName, idx) => {
                         const isSelected =
@@ -581,25 +657,23 @@ export default function SchedulePage() {
                       })}
                     </div>
 
-                    {/* Reset to Current Date (31 October 2026) */}
                     {!isViewingCurrentMonth && (
                       <button
                         type="button"
                         onClick={() => {
-                          setCurrentYear(TODAY_YEAR);
-                          setCurrentMonth(TODAY_MONTH);
+                          setCurrentYear(todayParts.year);
+                          setCurrentMonth(todayParts.monthIndex);
                           setPickerOpen(false);
                         }}
                         className="mt-3 w-full py-1.5 rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[0.7rem] font-semibold text-[var(--text-primary)] hover:border-[var(--border-input)] transition cursor-pointer"
                       >
-                        Reset to 31 October 2026
+                        Reset to Today
                       </button>
                     )}
                   </div>
                 )}
               </div>
 
-              {/* Right: Only Left & Right Switch Buttons */}
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -633,7 +707,7 @@ export default function SchedulePage() {
               <div>Sun</div>
             </div>
 
-            {/* Calendar Grid (Dots Only for Agendas) */}
+            {/* Calendar Grid (Dots Only: Colored if active, Gray if Completed, Still Clickable) */}
             <div className="grid grid-cols-7 border-l border-t border-[var(--border-surface)] rounded-b-xl overflow-hidden">
               {calendarCells.map((cell, index) => {
                 if (cell.dayNumber === null || !cell.dateKey) {
@@ -677,7 +751,6 @@ export default function SchedulePage() {
                         : "bg-[var(--surface)]"
                     }`}
                   >
-                    {/* Top: Date Number Only (No item count text) */}
                     <div className="flex items-start justify-between">
                       <span
                         className={`w-6 h-6 rounded-full text-xs flex items-center justify-center font-semibold transition-transform ${
@@ -692,14 +765,16 @@ export default function SchedulePage() {
                       </span>
                     </div>
 
-                    {/* Bottom: Only Priority Dots (No text descriptions) */}
+                    {/* Baris Dot: Jika sudah selesai (isCompleted) warnanya Abu-abu, jika belum sesuai Priority */}
                     {hasAgendas && (
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         {cell.agendas.map((ag) => (
                           <span
                             key={ag.id}
                             className={`w-2.5 h-2.5 rounded-full shrink-0 transition-transform group-hover:scale-110 ${
-                              PRIORITY_CONFIG[ag.priority].dotClass
+                              ag.isCompleted
+                                ? COMPLETED_DOT_CLASS
+                                : PRIORITY_CONFIG[ag.priority].dotClass
                             }`}
                           />
                         ))}
@@ -712,7 +787,10 @@ export default function SchedulePage() {
           </>
         ) : (
           /* ===================================================================
-             CLEAN MONOCHROME LIST VIEW (GROUPED BY DATE, COLOR ONLY ON DOT)
+             CLEAN MONOCHROME LIST VIEW
+             - Hanya menampilkan agenda yang belum selesai (!isCompleted)
+             - Tab pertama diganti dari "Today" menjadi "Overdue"
+             - Tab "All Dates" juga memperlihatkan agenda yang Overdue
              =================================================================== */
           <div className="flex flex-col gap-5">
             {/* Period Filter Bar */}
@@ -727,7 +805,13 @@ export default function SchedulePage() {
               <div className="inline-flex flex-wrap items-center gap-1 bg-[var(--bg-supporting)] border border-[var(--border-surface)] rounded-xl p-1">
                 {(
                   [
-                    { key: "today", label: "Today" },
+                    {
+                      key: "overdue",
+                      label:
+                        overdueCount > 0
+                          ? `Overdue (${overdueCount})`
+                          : "Overdue",
+                    },
                     { key: "week", label: "Next 7 Days" },
                     { key: "month", label: "Next 30 Days" },
                     { key: "all", label: "All Dates" },
@@ -753,7 +837,8 @@ export default function SchedulePage() {
             {groupedListAgendas.length > 0 ? (
               <div className="flex flex-col gap-6">
                 {groupedListAgendas.map((group) => {
-                  const isTodayGroup = group.dateKey === TODAY_ANCHOR_STR;
+                  const isTodayGroup = group.dateKey === todayIso;
+                  const isPastGroup = group.dateKey < todayIso;
 
                   return (
                     <div key={group.dateKey} className="flex flex-col gap-2.5">
@@ -763,11 +848,15 @@ export default function SchedulePage() {
                           <span className="text-xs font-bold text-[var(--text-primary)] tracking-tight">
                             {formatReadableDate(group.dateKey)}
                           </span>
-                          {isTodayGroup && (
+                          {isPastGroup ? (
                             <span className="text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[var(--action-primary)] text-[var(--action-primary-text)]">
+                              Overdue
+                            </span>
+                          ) : isTodayGroup ? (
+                            <span className="text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[var(--text-secondary)]">
                               Today
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <span className="text-[0.68rem] font-medium text-[var(--text-muted)]">
                           {group.items.length}{" "}
@@ -775,10 +864,16 @@ export default function SchedulePage() {
                         </span>
                       </div>
 
-                      {/* Monochrome Agenda Rows */}
+                      {/* Simplified Monochrome Agenda Rows (Hanya Waktu Pasti, Title, Deskripsi, Priority, Overdue, & Tombol Selesai) */}
                       <div className="flex flex-col gap-2">
                         {group.items.map((item) => {
                           const pConfig = PRIORITY_CONFIG[item.priority];
+                          const isOverdue = checkIsAgendaOverdue(
+                            item,
+                            todayIso,
+                            nowTimeHm
+                          );
+                          const isUpdating = updatingId === item.id;
 
                           return (
                             <div
@@ -786,51 +881,45 @@ export default function SchedulePage() {
                               onClick={() => setSelectedDateKey(item.date)}
                               className="group rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/35 hover:bg-[var(--bg-supporting)] hover:border-[var(--border-input)] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer"
                             >
-                              {/* Left: Time Column + Title & Metadata */}
-                              <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
-                                {/* Fixed-width Time Column */}
-                                <div className="w-[88px] shrink-0 pr-3 border-r border-[var(--border-surface)]">
+                              {/* Left: Checkbox Selesai + Waktu Pasti + Title & Description */}
+                              <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                                {/* Tombol Tandai Selesai (Menghilang dari List, Dot Kalender jadi Abu-abu) */}
+                                <button
+                                  type="button"
+                                  disabled={isUpdating}
+                                  onClick={(e) => handleToggleComplete(item, e)}
+                                  title="Mark as completed"
+                                  aria-label={`Mark ${item.title} as completed`}
+                                  className="mt-0.5 sm:mt-0 w-5 h-5 rounded-md border border-[var(--border-input)] bg-[var(--surface)] hover:border-[var(--text-primary)] flex items-center justify-center shrink-0 transition cursor-pointer disabled:opacity-50"
+                                >
+                                  <Check className="w-3 h-3 text-transparent group-hover:text-[var(--text-muted)] transition" />
+                                </button>
+
+                                {/* Waktu Pasti Deadline (Misal: 13:00 WIB) */}
+                                <div className="w-[82px] shrink-0 pr-3 border-r border-[var(--border-surface)]">
                                   <p className="text-sm font-black text-[var(--text-primary)] leading-none tabular-nums">
-                                    {item.startTime}
+                                    {item.time}
                                   </p>
-                                  <p className="text-[0.62rem] font-semibold text-[var(--text-muted)] mt-1 tabular-nums">
-                                    {item.endTime
-                                      ? `→ ${item.endTime}`
-                                      : "WIB"}
+                                  <p className="text-[0.62rem] font-semibold text-[var(--text-muted)] mt-1">
+                                    WIB
                                   </p>
                                 </div>
 
-                                {/* Title, Description & Subtle Tags */}
+                                {/* Hanya Title & Description */}
                                 <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-2">
-                                    <h3 className="text-[0.88rem] font-bold text-[var(--text-primary)] truncate">
-                                      {item.title}
-                                    </h3>
-                                  </div>
-                                  <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
-                                    {item.description}
-                                  </p>
-                                  <div className="flex flex-wrap items-center gap-3 mt-1.5 text-[0.66rem] text-[var(--text-muted)]">
-                                    <span className="inline-flex items-center gap-1">
-                                      <Tag className="w-2.5 h-2.5" />
-                                      {item.category}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1">
-                                      <Bell className="w-2.5 h-2.5" />
-                                      {item.reminder}
-                                    </span>
-                                    {item.recurrence && (
-                                      <span className="inline-flex items-center gap-1">
-                                        <Repeat className="w-2.5 h-2.5" />
-                                        {item.recurrence}
-                                      </span>
-                                    )}
-                                  </div>
+                                  <h3 className="text-[0.88rem] font-bold text-[var(--text-primary)] truncate">
+                                    {item.title}
+                                  </h3>
+                                  {item.description && (
+                                    <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                                      {item.description}
+                                    </p>
+                                  )}
                                 </div>
                               </div>
 
-                              {/* Right: Monochrome Priority Badge (Colored Dot Only) & Status */}
-                              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                              {/* Right: Priority Badge + Overdue Badge (Tanpa Scheduled / In Progress) */}
+                              <div className="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-center">
                                 <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border-surface)] text-[0.68rem] font-semibold text-[var(--text-primary)]">
                                   <span
                                     className={`w-2 h-2 rounded-full shrink-0 ${pConfig.dotClass}`}
@@ -838,14 +927,12 @@ export default function SchedulePage() {
                                   {pConfig.label}
                                 </span>
 
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border-surface)] text-[0.68rem] font-medium text-[var(--text-secondary)]">
-                                  {item.status === "Completed" ? (
-                                    <CheckCircle2 className="w-3 h-3 text-[var(--text-primary)]" />
-                                  ) : (
-                                    <Clock className="w-3 h-3 text-[var(--text-muted)]" />
-                                  )}
-                                  <span>{item.status}</span>
-                                </span>
+                                {isOverdue && (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.68rem] font-bold">
+                                    <AlertCircle className="w-3 h-3 shrink-0" />
+                                    <span>Overdue</span>
+                                  </span>
+                                )}
                               </div>
                             </div>
                           );
@@ -858,10 +945,13 @@ export default function SchedulePage() {
             ) : (
               <div className="py-12 text-center rounded-2xl border border-dashed border-[var(--border-surface)] bg-[var(--bg-supporting)]/30">
                 <p className="text-sm font-bold text-[var(--text-primary)]">
-                  No agendas scheduled for this period
+                  {periodFilter === "overdue"
+                    ? "No overdue agendas"
+                    : "No active agendas scheduled for this period"}
                 </p>
                 <p className="text-xs text-[var(--text-muted)] mt-1">
-                  Switch the period filter above or create a new agenda.
+                  Switch the period filter above or click &ldquo;New
+                  Agenda&rdquo; to create one.
                 </p>
               </div>
             )}
@@ -869,7 +959,7 @@ export default function SchedulePage() {
         )}
 
         {/* ===================================================================
-            4. FOOTER LEGEND BAR (MONOCHROME PILLS WITH DARK-DOMINANT DOTS)
+            4. FOOTER LEGEND BAR (TERMASUK INDIKATOR DOT ABU-ABU COMPLETED)
            =================================================================== */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 mt-4 border-t border-[var(--border-surface)] text-xs">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -887,6 +977,11 @@ export default function SchedulePage() {
                 </span>
               );
             })}
+
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[0.68rem] font-medium text-[var(--text-secondary)]">
+              <span className={`w-2 h-2 rounded-full ${COMPLETED_DOT_CLASS}`} />
+              Completed
+            </span>
           </div>
 
           <span className="text-[0.68rem] text-[var(--text-muted)]">
@@ -896,7 +991,8 @@ export default function SchedulePage() {
       </div>
 
       {/* =====================================================================
-          5. POPUP MODAL DETAIL AGENDA (MONOCHROME + COLORED DOT ONLY)
+          5. POPUP MODAL DETAIL AGENDA PADA TANGGAL TERTENTU
+             (Tetap bisa diklik meskipun agenda sudah selesai / dot abu-abu)
          ===================================================================== */}
       {selectedDateKey && selectedDateAgendas.length > 0 && (
         <div
@@ -939,49 +1035,95 @@ export default function SchedulePage() {
             <div className="flex flex-col gap-3 max-h-[60vh] overflow-y-auto pr-1">
               {selectedDateAgendas.map((ag) => {
                 const cfg = PRIORITY_CONFIG[ag.priority];
+                const isOverdue = checkIsAgendaOverdue(ag, todayIso, nowTimeHm);
+                const isUpdating = updatingId === ag.id;
+
                 return (
                   <div
                     key={ag.id}
-                    className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-4 flex flex-col gap-2.5"
+                    className={`rounded-xl border border-[var(--border-surface)] p-4 flex flex-col gap-3 transition ${
+                      ag.isCompleted
+                        ? "bg-[var(--bg-supporting)]/30 opacity-80"
+                        : "bg-[var(--bg-supporting)]/60"
+                    }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[0.65rem] font-semibold border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)]">
-                        <span
-                          className={`w-2 h-2 rounded-full ${cfg.dotClass}`}
-                        />
-                        {cfg.label}
-                      </span>
-
-                      <span className="text-xs font-bold text-[var(--text-primary)] bg-[var(--surface)] border border-[var(--border-surface)] px-2.5 py-1 rounded-lg tabular-nums">
-                        {ag.startTime}
-                        {ag.endTime ? ` – ${ag.endTime}` : ""} WIB
-                      </span>
-                    </div>
-
-                    <div>
-                      <h4 className="text-sm font-bold text-[var(--text-primary)]">
-                        {ag.title}
-                      </h4>
-                      <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
-                        {ag.description}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-surface)] text-[0.7rem] text-[var(--text-muted)]">
-                      <div className="flex items-center gap-3">
-                        <span className="inline-flex items-center gap-1">
-                          <Tag className="w-3 h-3" />
-                          {ag.category}
+                    {/* Baris Atas: Priority + Overdue/Completed + Waktu Pasti WIB */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-[0.65rem] font-semibold border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)]">
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              ag.isCompleted
+                                ? COMPLETED_DOT_CLASS
+                                : cfg.dotClass
+                            }`}
+                          />
+                          {cfg.label}
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Bell className="w-3 h-3" />
-                          {ag.reminder}
-                        </span>
+
+                        {ag.isCompleted ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[0.65rem] font-semibold border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-secondary)]">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Completed</span>
+                          </span>
+                        ) : isOverdue ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[0.65rem] font-bold bg-[var(--action-primary)] text-[var(--action-primary-text)]">
+                            <AlertCircle className="w-3 h-3" />
+                            <span>Overdue</span>
+                          </span>
+                        ) : null}
                       </div>
 
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {ag.status}
+                      <span className="text-xs font-bold text-[var(--text-primary)] bg-[var(--surface)] border border-[var(--border-surface)] px-2.5 py-1 rounded-lg tabular-nums">
+                        {ag.time} WIB
                       </span>
+                    </div>
+
+                    {/* Title & Description */}
+                    <div>
+                      <h4
+                        className={`text-sm font-bold ${
+                          ag.isCompleted
+                            ? "line-through text-[var(--text-secondary)]"
+                            : "text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {ag.title}
+                      </h4>
+                      {ag.description && (
+                        <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                          {ag.description}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Actions: Tandai Selesai / Batalkan Selesai & Hapus */}
+                    <div className="flex items-center justify-between pt-2 border-t border-[var(--border-surface)]">
+                      <button
+                        type="button"
+                        disabled={isUpdating}
+                        onClick={() => handleDeleteAgenda(ag.id)}
+                        className="inline-flex items-center gap-1 text-[0.7rem] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isUpdating}
+                        onClick={(e) => handleToggleComplete(ag, e)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                          ag.isCompleted
+                            ? "border-[var(--border-input)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                            : "border-[var(--action-primary)] bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)]"
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>
+                          {ag.isCompleted ? "Mark as Incomplete" : "Mark as Done"}
+                        </span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -998,6 +1140,186 @@ export default function SchedulePage() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          6. POPUP MODAL BUAT NEW AGENDA MANUAL
+         ===================================================================== */}
+      {showNewAgendaModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-agenda-modal-title"
+          onClick={() => setShowNewAgendaModal(false)}
+          className="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-150 select-none"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] p-6 shadow-2xl flex flex-col gap-5 animate-in zoom-in-95 duration-150"
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[var(--border-surface)]">
+              <div>
+                <p className="text-[0.62rem] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
+                  MANUAL SCHEDULE ENTRY
+                </p>
+                <h3
+                  id="new-agenda-modal-title"
+                  className="text-base font-bold text-[var(--text-primary)] mt-0.5"
+                >
+                  Create New Agenda
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewAgendaModal(false)}
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="rounded-xl border border-[var(--border-input)] bg-[var(--bg-supporting)] p-3 text-xs font-medium text-[var(--text-primary)] flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleCreateAgendaSubmit}
+              className="flex flex-col gap-4"
+            >
+              {/* Title */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="agenda-title-input"
+                  className="text-xs font-semibold text-[var(--text-secondary)]"
+                >
+                  Title
+                </label>
+                <input
+                  id="agenda-title-input"
+                  type="text"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="e.g. IMPAL Final Report Submission"
+                  required
+                  className="w-full h-10 rounded-xl border border-[var(--border-input)] bg-transparent px-3.5 text-xs font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)]"
+                />
+              </div>
+
+              {/* Description */}
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="agenda-desc-input"
+                  className="text-xs font-semibold text-[var(--text-secondary)]"
+                >
+                  Description
+                </label>
+                <textarea
+                  id="agenda-desc-input"
+                  rows={3}
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  placeholder="Add details or notes for this agenda..."
+                  className="w-full rounded-xl border border-[var(--border-input)] bg-transparent p-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] resize-none"
+                />
+              </div>
+
+              {/* Date & Exact Deadline Time (WIB) */}
+              <div className="grid grid-cols-2 gap-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="agenda-date-input"
+                    className="text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    Date
+                  </label>
+                  <input
+                    id="agenda-date-input"
+                    type="date"
+                    value={newDate}
+                    onChange={(e) => setNewDate(e.target.value)}
+                    required
+                    className="w-full h-10 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="agenda-time-input"
+                    className="text-xs font-semibold text-[var(--text-secondary)]"
+                  >
+                    Deadline Time (WIB)
+                  </label>
+                  <input
+                    id="agenda-time-input"
+                    type="time"
+                    value={newTime}
+                    onChange={(e) => setNewTime(e.target.value)}
+                    required
+                    className="w-full h-10 rounded-xl border border-[var(--border-input)] bg-transparent px-3 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] tabular-nums"
+                  />
+                </div>
+              </div>
+
+              {/* Priority Selector (Not Important / Important / Very Important) */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                  Priority Level
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      "not_important",
+                      "important",
+                      "very_important",
+                    ] as PriorityLevel[]
+                  ).map((lvl) => {
+                    const cfg = PRIORITY_CONFIG[lvl];
+                    const isSelected = newPriority === lvl;
+                    return (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => setNewPriority(lvl)}
+                        className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-[0.7rem] font-semibold transition cursor-pointer ${
+                          isSelected
+                            ? "border-[var(--text-primary)] bg-[var(--bg-supporting)] text-[var(--text-primary)] ring-1 ring-[var(--text-primary)] shadow-2xs"
+                            : "border-[var(--border-surface)] bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-supporting)]/50"
+                        }`}
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${cfg.dotClass}`}
+                        />
+                        <span className="truncate">{cfg.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-surface)]">
+                <button
+                  type="button"
+                  onClick={() => setShowNewAgendaModal(false)}
+                  className="px-4 h-9 rounded-xl border border-[var(--border-input)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingNew}
+                  className="px-4 h-9 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold transition cursor-pointer disabled:opacity-60"
+                >
+                  {isSubmittingNew ? "Saving..." : "Save Agenda"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

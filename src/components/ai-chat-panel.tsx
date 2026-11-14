@@ -2,11 +2,13 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import {
   Bot,
   ShieldCheck,
   Apple,
   Wallet,
+  Calendar,
   Check,
   Camera,
   Paperclip,
@@ -17,7 +19,15 @@ import {
   FileText,
   X,
   Image as ImageIcon,
+  Settings,
+  Sparkles,
 } from "lucide-react";
+import { Loader } from "@/components/ui/loader";
+import {
+  SETTINGS_STORAGE_KEY,
+  SETTINGS_SYNC_EVENT,
+  UserSettingsState,
+} from "@/app/(app)/settings/page";
 
 interface AiChatPanelProps {
   width: number;
@@ -35,12 +45,33 @@ interface AttachedFileItem {
   isImage: boolean;
 }
 
+interface StructuredCardItem {
+  domain: "nutrition" | "finance" | "schedule";
+  title: string;
+  badge: string;
+  subtitle: string;
+}
+
+interface ChatMessageItem {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  time: string;
+  attachments?: string[];
+  cards?: StructuredCardItem[];
+  engineUsed?: string;
+  fallbackTriggered?: boolean;
+}
+
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   const kb = bytes / 1024;
   if (kb < 1024) return `${kb.toFixed(1)} KB`;
   return `${(kb / 1024).toFixed(1)} MB`;
 }
+
+// Dummy chat dikosongkan sepenuhnya
+const INITIAL_MESSAGES: ChatMessageItem[] = [];
 
 export function AiChatPanel({
   width,
@@ -50,20 +81,93 @@ export function AiChatPanel({
   const [inputValue, setInputValue] = useState("");
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [attachments, setAttachments] = useState<AttachedFileItem[]>([]);
+  const [messages, setMessages] = useState<ChatMessageItem[]>(INITIAL_MESSAGES);
+  const [isAiThinking, setIsAiThinking] = useState(false);
+
+  const [aiConfig, setAiConfig] = useState<{
+    aiMode: "builtin" | "custom";
+    activeProvider: string;
+    activeModel: string;
+    apiKey: string;
+    autoSwitchOnTokenOut: boolean;
+    fallbackModelName: string;
+  }>({
+    aiMode: "builtin",
+    activeProvider: "gemini",
+    activeModel: "gemini-2.5-flash",
+    apiKey: "",
+    autoSwitchOnTokenOut: true,
+    fallbackModelName: "Gemini 2.5 Flash-Lite",
+  });
 
   // Drag & Drop States
   const [isDraggingOverPanel, setIsDraggingOverPanel] = useState(false);
   const [isDraggingOverZone, setIsDraggingOverZone] = useState(false);
   const dragCounterRef = useRef(0);
 
-  // Refs untuk klik di luar & hidden file inputs
   const attachMenuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const canSend = inputValue.trim().length > 0 || attachments.length > 0;
+  const canSend =
+    (inputValue.trim().length > 0 || attachments.length > 0) && !isAiThinking;
 
-  // Tutup popover attach ketika klik di luar area
+  // Sinkronisasi pengaturan AI dari localStorage & Event SettingsPage
+  useEffect(() => {
+    function readSettingsFromStorage() {
+      try {
+        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<UserSettingsState>;
+          setAiConfig((prev) => ({
+            ...prev,
+            aiMode: parsed.aiMode || "builtin",
+            activeProvider: parsed.activeProvider || "gemini",
+            activeModel: parsed.activeModel || "gemini-2.5-flash",
+            apiKey: parsed.apiKey || "",
+            autoSwitchOnTokenOut: parsed.autoSwitchOnTokenOut ?? true,
+            fallbackModelName:
+              parsed.fallbackModelName || "Gemini 2.5 Flash-Lite",
+          }));
+        }
+      } catch (e) {
+        console.error("Failed to sync AI settings:", e);
+      }
+    }
+
+    readSettingsFromStorage();
+
+    const handleCustomSync = (e: Event) => {
+      const customEvent = e as CustomEvent<UserSettingsState>;
+      if (customEvent.detail) {
+        setAiConfig({
+          aiMode: customEvent.detail.aiMode,
+          activeProvider: customEvent.detail.activeProvider,
+          activeModel: customEvent.detail.activeModel,
+          apiKey: customEvent.detail.apiKey,
+          autoSwitchOnTokenOut: customEvent.detail.autoSwitchOnTokenOut,
+          fallbackModelName: customEvent.detail.fallbackModelName,
+        });
+      } else {
+        readSettingsFromStorage();
+      }
+    };
+
+    window.addEventListener(SETTINGS_SYNC_EVENT, handleCustomSync);
+    window.addEventListener("storage", readSettingsFromStorage);
+    return () => {
+      window.removeEventListener(SETTINGS_SYNC_EVENT, handleCustomSync);
+      window.removeEventListener("storage", readSettingsFromStorage);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (messages.length > 0 || isAiThinking) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isAiThinking]);
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -77,7 +181,6 @@ export function AiChatPanel({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Bersihkan Object URL saat komponen unmount
   useEffect(() => {
     return () => {
       attachments.forEach((item) => {
@@ -92,7 +195,9 @@ export function AiChatPanel({
     const newItems: AttachedFileItem[] = Array.from(fileList).map((file) => {
       const isImage = file.type.startsWith("image/");
       return {
-        id: `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id: `${file.name}-${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 7)}`,
         file,
         name: file.name,
         sizeFormatted: formatFileSize(file.size),
@@ -113,7 +218,6 @@ export function AiChatPanel({
     });
   }
 
-  // Event Handlers untuk Drag & Drop di seluruh Panel AI Chat
   function handlePanelDragEnter(e: React.DragEvent) {
     e.preventDefault();
     e.stopPropagation();
@@ -151,16 +255,97 @@ export function AiChatPanel({
     }
   }
 
-  function handleSend() {
+  async function handleSend() {
     if (!canSend) return;
-    // Reset input & lampiran setelah dikirim
+
+    const textToSend = inputValue.trim();
+    const attachedNames = attachments.map((a) => a.name);
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(
+      now.getMinutes()
+    ).padStart(2, "0")}`;
+
+    const userMsg: ChatMessageItem = {
+      id: `user-${Date.now()}`,
+      role: "user",
+      text:
+        textToSend ||
+        `Uploaded ${attachedNames.length} attachment(s): ${attachedNames.join(
+          ", "
+        )}`,
+      time: timeStr,
+      attachments: attachedNames,
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
     setInputValue("");
     attachments.forEach((item) => {
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
     });
     setAttachments([]);
     setShowAttachMenu(false);
+    setIsAiThinking(true);
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: textToSend,
+          hasAttachment: attachedNames.length > 0,
+          attachmentName: attachedNames[0] || "",
+          aiSettings: aiConfig,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `ai-err-${Date.now()}`,
+            role: "assistant",
+            text:
+              data.error ||
+              "Unable to process request with current AI settings.",
+            time: timeStr,
+            engineUsed: "Error · Check Settings",
+          },
+        ]);
+        return;
+      }
+
+      const aiMsg: ChatMessageItem = {
+        id: `ai-${Date.now()}`,
+        role: "assistant",
+        text: data.reply,
+        time: data.timestamp || timeStr,
+        cards: Array.isArray(data.cards) ? data.cards : [],
+        engineUsed: data.engineUsed,
+        fallbackTriggered: Boolean(data.fallbackTriggered),
+      };
+
+      setMessages((prev) => [...prev, aiMsg]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ai-net-err-${Date.now()}`,
+          role: "assistant",
+          text: "Network error while communicating with PELITA AI.",
+          time: timeStr,
+        },
+      ]);
+    } finally {
+      setIsAiThinking(false);
+    }
   }
+
+  const activeEngineTitle =
+    aiConfig.aiMode === "builtin"
+      ? "PELITA Built-in AI"
+      : `${aiConfig.activeModel}`;
 
   return (
     <aside
@@ -195,7 +380,7 @@ export function AiChatPanel({
         className="hidden"
       />
 
-      {/* Full-Panel Drag & Drop Overlay (Muncul saat user menarik file ke panel) */}
+      {/* Full-Panel Drag & Drop Overlay */}
       {isDraggingOverPanel && (
         <div className="absolute inset-2 z-50 rounded-2xl border-2 border-dashed border-[var(--text-primary)] bg-[var(--surface)]/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-150 pointer-events-none">
           <div className="w-14 h-14 rounded-2xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center mb-3 shadow-sm">
@@ -232,135 +417,186 @@ export function AiChatPanel({
 
       {/* Header aligned with TopNav height (68px) */}
       <div className="h-[68px] flex items-center justify-between px-4 border-b border-[var(--border-surface)] shrink-0">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0">
             <Bot className="w-4 h-4" />
           </div>
-          <div>
-            <p className="text-[0.8rem] font-bold text-[var(--text-primary)] leading-tight">
-              PELITA AI
-            </p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="text-[0.8rem] font-bold text-[var(--text-primary)] leading-tight">
+                PELITA AI
+              </p>
+              <span className="px-1.5 py-0.2 rounded bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[0.58rem] font-semibold text-[var(--text-secondary)] truncate max-w-[140px]">
+                {activeEngineTitle}
+              </span>
+            </div>
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] shrink-0" />
-              <span className="text-[0.65rem] text-[var(--text-muted)]">
-                Online
+              <span className="text-[0.63rem] text-[var(--text-muted)] truncate">
+                {aiConfig.autoSwitchOnTokenOut
+                  ? `Online · Fallback: ${aiConfig.fallbackModelName}`
+                  : "Online · Auto-Fallback OFF"}
               </span>
             </div>
           </div>
         </div>
-        <div
-          className="p-1.5 rounded-lg text-[var(--text-muted)] bg-[var(--bg-supporting)] border border-[var(--border-surface)]"
-          title="Privacy Protected"
-        >
-          <ShieldCheck className="w-4 h-4 text-[var(--text-secondary)]" />
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Link
+            href="/settings"
+            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] bg-[var(--bg-supporting)] border border-[var(--border-surface)] transition"
+            title="Configure AI Model & API Key in Settings"
+          >
+            <Settings className="w-3.5 h-3.5" />
+          </Link>
+          <div
+            className="p-1.5 rounded-lg text-[var(--text-muted)] bg-[var(--bg-supporting)] border border-[var(--border-surface)]"
+            title="Privacy Protected"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          </div>
         </div>
       </div>
 
-      {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
-        {/* Date Stamp */}
-        <p className="text-center text-[0.62rem] text-[var(--text-muted)] uppercase tracking-wider font-medium">
-          TODAY, OCTOBER 14
-        </p>
-
-        {/* User Query Message */}
-        <div className="flex justify-end">
-          <div className="max-w-[90%] bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[var(--text-primary)] text-[0.78rem] rounded-2xl rounded-tr-xs px-3.5 py-2.5 leading-relaxed shadow-2xs">
-            I had nasi goreng for lunch, Rp20.000 from my Cash Wallet.
-          </div>
-        </div>
-
-        {/* AI Assistant Response */}
-        <div className="flex flex-col gap-2.5">
-          {/* Assistant Header */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <div className="w-5 h-5 rounded bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0">
-                <span className="text-[0.6rem] font-bold">P</span>
-              </div>
-              <span className="text-[0.7rem] font-bold text-[var(--text-primary)] tracking-tight">
-                PELITA AI
-              </span>
+      {/* Messages Scroll Area (Kosong secara default) */}
+      <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
+        {messages.length === 0 && !isAiThinking ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-8 gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center">
+              <Bot className="w-5 h-5 text-[var(--text-muted)]" />
             </div>
-            <span className="text-[0.62rem] text-[var(--text-muted)]">
-              12:32
-            </span>
-          </div>
-
-          {/* Structured Nutrition Card */}
-          <div className="bg-[var(--bg-supporting)]/60 border border-[var(--border-surface)] rounded-xl p-3 flex flex-col gap-1.5 shadow-2xs">
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--border-surface)] text-[0.62rem] font-medium text-[var(--text-secondary)]">
-                <Apple className="w-3 h-3 text-[var(--icon-important)]" />
-                Nutrition
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[0.82rem] font-bold text-[var(--text-primary)]">
-                Nasi Goreng
-              </span>
-              <span className="text-[0.62rem] px-2 py-0.5 rounded-full border border-[var(--border-input)] text-[var(--text-secondary)] bg-[var(--surface)] font-medium">
-                Estimate
-              </span>
-            </div>
-            <p className="text-[0.72rem] text-[var(--text-secondary)]">
-              Medium portion · 450 kcal
-            </p>
-          </div>
-
-          {/* Structured Finance Card */}
-          <div className="bg-[var(--bg-supporting)]/60 border border-[var(--border-surface)] rounded-xl p-3 flex flex-col gap-1.5 shadow-2xs">
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--border-surface)] text-[0.62rem] font-medium text-[var(--text-secondary)]">
-                <Wallet className="w-3 h-3 text-[var(--icon-important)]" />
-                Finance
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[0.88rem] font-bold text-[var(--text-primary)]">
-                Rp 20.000
-              </span>
-              <span className="text-[0.62rem] px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--border-surface)] text-[var(--text-secondary)] font-medium">
-                Expense
-              </span>
-            </div>
-            <p className="text-[0.72rem] text-[var(--text-secondary)]">
-              Cash Wallet · Food &amp; drinks
-            </p>
-          </div>
-
-          {/* Confirmation Notice */}
-          <div className="pt-1.5 border-t border-[var(--border-surface)] flex items-center gap-1.5 text-[0.72rem] text-[var(--text-primary)]">
-            <Check className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
-            <span className="font-medium">
-              Noted — saved to Nutrition and Finance.
-            </span>
-          </div>
-
-          <p className="text-center text-[0.6rem] text-[var(--text-muted)] italic">
-            Illustrative saved - record state
-          </p>
-
-          {/* Privacy Banner Card */}
-          <div className="bg-[var(--bg-supporting)] border border-[var(--border-surface)] rounded-xl p-3 flex items-start gap-2.5 mt-2">
-            <ShieldCheck className="w-4 h-4 text-[var(--text-secondary)] shrink-0 mt-0.5" />
             <div>
-              <p className="text-[0.72rem] font-semibold text-[var(--text-primary)]">
-                Your life, your data.
+              <p className="text-xs font-bold text-[var(--text-primary)]">
+                No messages yet
               </p>
-              <p className="text-[0.68rem] text-[var(--text-secondary)] leading-relaxed">
-                Chats are temporary. Only your records stay.
+              <p className="text-[0.7rem] text-[var(--text-secondary)] mt-1 max-w-[230px] leading-relaxed">
+                Ask PELITA AI to log a meal, record a transaction, or schedule
+                an agenda.
               </p>
             </div>
           </div>
-        </div>
+        ) : (
+          <>
+            {messages.map((msg) =>
+              msg.role === "user" ? (
+                <div key={msg.id} className="flex flex-col items-end gap-1">
+                  <div className="max-w-[90%] bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[var(--text-primary)] text-[0.78rem] rounded-2xl rounded-tr-xs px-3.5 py-2.5 leading-relaxed shadow-2xs">
+                    {msg.text}
+                    {msg.attachments && msg.attachments.length > 0 && (
+                      <div className="mt-1.5 pt-1.5 border-t border-[var(--border-surface)] flex flex-wrap gap-1">
+                        {msg.attachments.map((att, i) => (
+                          <span
+                            key={i}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--surface)] text-[0.62rem] font-medium text-[var(--text-secondary)]"
+                          >
+                            <Paperclip className="w-2.5 h-2.5" />
+                            {att}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[0.58rem] text-[var(--text-muted)] pr-1">
+                    {msg.time}
+                  </span>
+                </div>
+              ) : (
+                <div key={msg.id} className="flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-5 h-5 rounded bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0">
+                        <span className="text-[0.6rem] font-bold">P</span>
+                      </div>
+                      <span className="text-[0.7rem] font-bold text-[var(--text-primary)] tracking-tight">
+                        PELITA AI
+                      </span>
+                      {msg.engineUsed && (
+                        <span className="text-[0.58rem] px-1.5 py-0.2 rounded bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[var(--text-muted)] font-mono">
+                          {msg.engineUsed}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[0.62rem] text-[var(--text-muted)]">
+                      {msg.time}
+                    </span>
+                  </div>
+
+                  {msg.fallbackTriggered && (
+                    <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] px-2.5 py-1.5 text-[0.65rem] text-[var(--text-secondary)] flex items-center gap-1.5">
+                      <Sparkles className="w-3 h-3 text-[var(--icon-important)] shrink-0" />
+                      <span>
+                        Primary token limit reached — auto-switched to backup
+                        AI.
+                      </span>
+                    </div>
+                  )}
+
+                  {msg.cards &&
+                    msg.cards.map((card, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-[var(--bg-supporting)]/60 border border-[var(--border-surface)] rounded-xl p-3 flex flex-col gap-1.5 shadow-2xs"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--border-surface)] text-[0.62rem] font-medium text-[var(--text-secondary)]">
+                            {card.domain === "nutrition" && (
+                              <>
+                                <Apple className="w-3 h-3 text-[var(--icon-important)]" />
+                                <span>Nutrition</span>
+                              </>
+                            )}
+                            {card.domain === "finance" && (
+                              <>
+                                <Wallet className="w-3 h-3 text-[var(--icon-important)]" />
+                                <span>Finance</span>
+                              </>
+                            )}
+                            {card.domain === "schedule" && (
+                              <>
+                                <Calendar className="w-3 h-3 text-[var(--icon-important)]" />
+                                <span>Schedule</span>
+                              </>
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[0.82rem] font-bold text-[var(--text-primary)]">
+                            {card.title}
+                          </span>
+                          <span className="text-[0.62rem] px-2 py-0.5 rounded-full border border-[var(--border-input)] text-[var(--text-secondary)] bg-[var(--surface)] font-medium shrink-0">
+                            {card.badge}
+                          </span>
+                        </div>
+                        <p className="text-[0.72rem] text-[var(--text-secondary)]">
+                          {card.subtitle}
+                        </p>
+                      </div>
+                    ))}
+
+                  <div className="pt-1.5 border-t border-[var(--border-surface)] flex items-start gap-1.5 text-[0.72rem] text-[var(--text-primary)]">
+                    <Check className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0 mt-0.5" />
+                    <span className="font-medium leading-relaxed">
+                      {msg.text}
+                    </span>
+                  </div>
+                </div>
+              )
+            )}
+
+            {isAiThinking && (
+              <Loader
+                mode="ai-chat"
+                label={`PELITA AI (${activeEngineTitle}) is processing...`}
+              />
+            )}
+          </>
+        )}
+
+        <div ref={messagesEndRef} />
       </div>
 
       {/* Bottom Input Dock with Attach Dropzone Popover & Preview Tray */}
       <div ref={attachMenuRef} className="relative px-4 pb-3 pt-1.5">
-        {/* =================================================================
-            POPUP ATTACH FILE & DRAG-AND-DROP MODAL (SAAT TOMBOL + DIKLIK)
-           ================================================================= */}
         {showAttachMenu && (
           <div className="absolute bottom-full left-4 right-4 mb-2.5 rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] p-3.5 shadow-xl flex flex-col gap-3 z-30 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between">
@@ -382,7 +618,6 @@ export function AiChatPanel({
               </button>
             </div>
 
-            {/* Interactive Drag & Drop Zone */}
             <div
               onClick={() => fileInputRef.current?.click()}
               onDragOver={(e) => {
@@ -416,7 +651,6 @@ export function AiChatPanel({
               </p>
             </div>
 
-            {/* Quick Action Buttons: Take Photo vs Browse Files */}
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -438,9 +672,7 @@ export function AiChatPanel({
           </div>
         )}
 
-        {/* =================================================================
-            ATTACHED FILES PREVIEW TRAY (TAMPIL SAAT ADA FILE TERLAMPIR)
-           ================================================================= */}
+        {/* Attached Files Preview Tray */}
         {attachments.length > 0 && (
           <div className="mb-2 flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
             {attachments.map((item) => (
@@ -487,7 +719,6 @@ export function AiChatPanel({
 
         {/* Input Bar Row */}
         <div className="flex items-center gap-2">
-          {/* Integrated pill: + button inside input box */}
           <div className="flex-1 relative flex items-center rounded-full border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-1.5 pr-3 py-1 focus-within:border-[var(--text-primary)] transition shadow-2xs">
             <button
               type="button"
@@ -505,6 +736,7 @@ export function AiChatPanel({
             <input
               type="text"
               value={inputValue}
+              disabled={isAiThinking}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -517,15 +749,15 @@ export function AiChatPanel({
                   ? "Add a note for your attachment..."
                   : "Ask or tell PELITA..."
               }
-              className="flex-1 bg-transparent px-2.5 text-[0.78rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+              className="flex-1 bg-transparent px-2.5 text-[0.78rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:opacity-50"
             />
           </div>
 
-          {/* Dynamic Voice / Send Button */}
           <button
             type="button"
             onClick={handleSend}
-            className="w-9 h-9 rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 hover:bg-[var(--action-primary-hover)] active:scale-95 transition cursor-pointer"
+            disabled={isAiThinking}
+            className="w-9 h-9 rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 hover:bg-[var(--action-primary-hover)] active:scale-95 transition cursor-pointer disabled:opacity-60"
             title={canSend ? "Send message" : "Voice input"}
             aria-label={canSend ? "Send message" : "Voice input"}
           >

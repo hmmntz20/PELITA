@@ -1,7 +1,7 @@
 // src/components/app-sidebar.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -15,6 +15,11 @@ import {
   X,
 } from "lucide-react";
 import { Loader } from "@/components/ui/loader";
+import {
+  SETTINGS_STORAGE_KEY,
+  SETTINGS_SYNC_EVENT,
+  UserSettingsState,
+} from "@/app/(app)/settings/page";
 
 interface NavItem {
   href: string;
@@ -23,34 +28,13 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-const navItems: NavItem[] = [
-  {
-    href: "/dashboard",
-    label: "Dashboard",
-    icon: LayoutGrid,
-  },
-  {
-    href: "/schedule",
-    label: "Schedule",
-    badge: 2,
-    icon: Calendar,
-  },
-  {
-    href: "/finance",
-    label: "Finance",
-    icon: Wallet,
-  },
-  {
-    href: "/nutrition",
-    label: "Nutrition",
-    icon: Apple,
-  },
-  {
-    href: "/settings",
-    label: "Settings",
-    icon: Settings,
-  },
-];
+function getTodayIsoString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -58,6 +42,89 @@ export function AppSidebar() {
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  // State Badge Schedule: Total Schedule Hari Ini + Overdue (Belum Selesai)
+  const [scheduleBadgeCount, setScheduleBadgeCount] = useState<number>(0);
+
+  // State Identitas User Dinamis di Bawah Sidebar
+  const [userDisplayName, setUserDisplayName] = useState<string>("Hamam");
+  const [userEmail, setUserEmail] = useState<string>("Personal workspace");
+
+  // Hitung total agenda yang belum selesai pada hari ini + overdue (date <= todayIso)
+  const fetchScheduleBadgeCount = useCallback(async () => {
+    try {
+      const res = await fetch("/api/schedule", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!Array.isArray(data.agendas)) return;
+
+      const todayIso = getTodayIsoString();
+      const count = data.agendas.filter(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (ag: any) => !ag.isCompleted && String(ag.date) <= todayIso
+      ).length;
+
+      setScheduleBadgeCount(count);
+    } catch {
+      // Abaikan jika gagal memuat
+    }
+  }, []);
+
+  // Ambil identitas user dari localStorage & /api/settings
+  const syncUserIdentity = useCallback(async () => {
+    try {
+      const rawLocal = localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (rawLocal) {
+        const parsed = JSON.parse(rawLocal) as Partial<UserSettingsState>;
+        if (parsed.displayName) setUserDisplayName(parsed.displayName);
+        if (parsed.email) setUserEmail(parsed.email);
+      }
+
+      const res = await fetch("/api/settings", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.settings) {
+          setUserDisplayName(data.settings.displayName || "Hamam");
+          setUserEmail(data.settings.email || "Personal workspace");
+        }
+      }
+    } catch {
+      // Fallback aman
+    }
+  }, []);
+
+  // Segarkan badge schedule & identitas user setiap kali rute berpindah atau ada update
+  useEffect(() => {
+    fetchScheduleBadgeCount();
+    syncUserIdentity();
+  }, [pathname, fetchScheduleBadgeCount, syncUserIdentity]);
+
+  useEffect(() => {
+    const handleSettingsSync = (e: Event) => {
+      const custom = e as CustomEvent<UserSettingsState>;
+      if (custom.detail) {
+        if (custom.detail.displayName)
+          setUserDisplayName(custom.detail.displayName);
+        if (custom.detail.email) setUserEmail(custom.detail.email);
+      } else {
+        syncUserIdentity();
+      }
+    };
+
+    const handleScheduleSync = () => {
+      fetchScheduleBadgeCount();
+    };
+
+    window.addEventListener(SETTINGS_SYNC_EVENT, handleSettingsSync);
+    window.addEventListener("pelita-schedule-updated", handleScheduleSync);
+    window.addEventListener("focus", handleScheduleSync);
+
+    return () => {
+      window.removeEventListener(SETTINGS_SYNC_EVENT, handleSettingsSync);
+      window.removeEventListener("pelita-schedule-updated", handleScheduleSync);
+      window.removeEventListener("focus", handleScheduleSync);
+    };
+  }, [fetchScheduleBadgeCount, syncUserIdentity]);
 
   // Tutup modal konfirmasi logout jika menekan tombol Escape
   useEffect(() => {
@@ -83,19 +150,48 @@ export function AppSidebar() {
     }
   }
 
+  const navItems: NavItem[] = [
+    {
+      href: "/dashboard",
+      label: "Dashboard",
+      icon: LayoutGrid,
+    },
+    {
+      href: "/schedule",
+      label: "Schedule",
+      badge: scheduleBadgeCount,
+      icon: Calendar,
+    },
+    {
+      href: "/finance",
+      label: "Finance",
+      icon: Wallet,
+    },
+    {
+      href: "/nutrition",
+      label: "Nutrition",
+      icon: Apple,
+    },
+    {
+      href: "/settings",
+      label: "Settings",
+      icon: Settings,
+    },
+  ];
+
+  const userInitial = (userDisplayName.trim()[0] || "H").toUpperCase();
+
   return (
     <>
       <aside className="w-[250px] shrink-0 flex flex-col border-r border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] h-full select-none transition-colors duration-200">
         {/* Brand Logo with 35px icon and scaled typography (padding-x 18px) */}
         <div className="px-[18px] pt-5 pb-3">
           <Link href="/dashboard" className="flex items-center gap-2.5 group">
-            {/* Logo icon sized exactly 35px */}
             <div className="w-[35px] h-[35px] bg-[var(--action-primary)] rounded-[10px] flex items-center justify-center gap-[2.5px] shrink-0 shadow-2xs transition-colors">
               <span className="w-[3px] h-[13px] bg-[var(--action-primary-text)] rounded-full inline-block" />
               <span className="w-[3px] h-[19px] bg-[var(--action-primary-text)] rounded-full inline-block" />
               <span className="w-[3px] h-[11px] bg-[var(--action-primary-text)] rounded-full inline-block" />
             </div>
-            {/* Proportional PELITA typography */}
             <div className="flex items-start">
               <span className="text-[1.35rem] font-black tracking-wider text-[var(--text-primary)] leading-none">
                 PELITA
@@ -123,7 +219,7 @@ export function AppSidebar() {
           </p>
         </div>
 
-        {/* Navigation Items: px-[18px], gap-[7px], height 47px, icon 18px */}
+        {/* Navigation Items */}
         <nav className="flex flex-col gap-[7px] px-[18px] flex-1 overflow-y-auto">
           {navItems.map((item) => {
             const isActive =
@@ -153,7 +249,8 @@ export function AppSidebar() {
                 </div>
                 {item.badge !== undefined && (
                   <span
-                    className={`text-xs px-2 py-0.5 rounded-md border font-medium ${
+                    title="Today's active & overdue agendas"
+                    className={`text-xs px-2 py-0.5 rounded-md border font-medium tabular-nums ${
                       isActive
                         ? "border-[var(--action-primary-text)]/20 bg-[var(--action-primary-text)]/15 text-[var(--action-primary-text)]"
                         : "border-[var(--border-input)] text-[var(--text-muted)] bg-[var(--surface)]"
@@ -167,22 +264,26 @@ export function AppSidebar() {
           })}
         </nav>
 
-        {/* User Profile Card (padding-x 18px) */}
+        {/* Dynamic User Profile Card (padding-x 18px) */}
         <div className="px-[18px] pb-[18px] pt-3 border-t border-[var(--border-surface)]">
           <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)] p-2.5 flex items-center justify-between transition-colors">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/settings"
+              className="flex items-center gap-2.5 min-w-0 flex-1 group"
+              title="Open account settings"
+            >
               <div className="w-7 h-7 rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 text-xs font-bold">
-                H
+                {userInitial}
               </div>
               <div className="min-w-0">
-                <p className="text-[0.78rem] font-bold text-[var(--text-primary)] truncate leading-tight">
-                  Hamam
+                <p className="text-[0.78rem] font-bold text-[var(--text-primary)] truncate leading-tight group-hover:underline">
+                  {userDisplayName}
                 </p>
                 <p className="text-[0.62rem] text-[var(--text-muted)] truncate">
-                  Personal workspace
+                  {userEmail}
                 </p>
               </div>
-            </div>
+            </Link>
             <button
               type="button"
               onClick={() => setShowLogoutModal(true)}
@@ -213,7 +314,6 @@ export function AppSidebar() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] p-6 shadow-2xl flex flex-col gap-5 animate-in zoom-in-95 duration-150"
           >
-            {/* Modal Header */}
             <div className="flex items-start justify-between gap-3">
               <div className="w-10 h-10 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
                 <LogOut className="w-4 h-4 text-[var(--icon-important)]" />
@@ -229,7 +329,6 @@ export function AppSidebar() {
               </button>
             </div>
 
-            {/* Modal Body */}
             <div>
               <h3
                 id="logout-modal-title"
@@ -239,11 +338,10 @@ export function AppSidebar() {
               </h3>
               <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
                 Your current session will be ended. You will need to sign in
-                again to access your schedule, finance, and nutrition workspace.
+                again to access your workspace.
               </p>
             </div>
 
-            {/* Modal Actions */}
             <div className="flex items-center justify-end gap-2.5 pt-1">
               <button
                 type="button"

@@ -1,7 +1,7 @@
 // src/app/(app)/settings/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   User,
   Mail,
@@ -16,20 +16,37 @@ import {
   AlertCircle,
   Bot,
   Sparkles,
-  Zap,
-  RefreshCw,
   ChevronDown,
   ChevronUp,
   Lock,
+  Plus,
+  Pencil,
+  Trash2,
   Cpu,
 } from "lucide-react";
 import { Loader } from "@/components/ui/loader";
 
-type TimeFormatType = "24h" | "12h";
-type AiMode = "builtin" | "custom";
-type ProviderId = "gemini" | "openai" | "anthropic" | "groq" | "openrouter";
+export type TimeFormatType = "24h" | "12h";
+export type AiMode = "builtin" | "custom";
+export type ProviderId =
+  | "gemini"
+  | "openai"
+  | "anthropic"
+  | "groq"
+  | "openrouter";
 
-interface UserSettingsState {
+export interface ExternalApiKeyItem {
+  id: string;
+  apiKey: string;
+  provider: ProviderId | null;
+  providerName: string;
+  status: "editing" | "connecting" | "connected";
+  availableModels: { id: string; name: string }[];
+  selectedModel: string;
+  error?: string | null;
+}
+
+export interface UserSettingsState {
   displayName: string;
   email: string;
   timezone: string;
@@ -38,116 +55,47 @@ interface UserSettingsState {
   googleConnected: boolean;
   googleEmail: string;
   aiMode: AiMode;
+  activeKeyId: string | null;
+  externalKeys: ExternalApiKeyItem[];
   activeProvider: ProviderId;
   activeModel: string;
   apiKey: string;
-  autoSwitchOnTokenOut: boolean;
+  autoSwitchOptimalAi: boolean;
+  autoSwitchOnTokenOut?: boolean;
   fallbackModelName: string;
 }
 
-interface OptimalAiOption {
-  id: string;
-  provider: ProviderId;
-  providerName: string;
-  modelId: string;
-  title: string;
-  tag: string;
-  reason: string;
-  speedLabel: string;
-  quotaLabel: string;
-}
+export const SETTINGS_STORAGE_KEY = "pelita-settings-v2";
+export const SETTINGS_SYNC_EVENT = "pelita-settings-updated";
 
-const STORAGE_KEY = "pelita-settings-v2";
+/**
+ * Deteksi otomatis AI Provider berdasarkan awalan API Key
+ * (Fleksibel agar API Key Gemini selalu terdeteksi dan tombol Connect langsung aktif)
+ */
+export function detectProviderClient(
+  rawKey: string
+): { provider: ProviderId; providerName: string } | null {
+  const key = rawKey.replace(/\s+/g, "").replace(/^["']|["']$/g, "");
+  if (key.length < 8) return null;
 
-const PROVIDER_CATALOG: Record<
-  ProviderId,
-  {
-    name: string;
-    placeholderKey: string;
-    models: { id: string; name: string }[];
+  const lower = key.toLowerCase();
+  if (lower.startsWith("aiza")) {
+    return { provider: "gemini", providerName: "Google Gemini" };
   }
-> = {
-  gemini: {
-    name: "Google Gemini",
-    placeholderKey: "AIzaSy...",
-    models: [
-      { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Recommended)" },
-      { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite (High Quota)" },
-      { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
-    ],
-  },
-  openai: {
-    name: "OpenAI",
-    placeholderKey: "sk-proj-...",
-    models: [
-      { id: "gpt-4o-mini", name: "GPT-4o Mini (Fast & Efficient)" },
-      { id: "gpt-4o", name: "GPT-4o" },
-    ],
-  },
-  anthropic: {
-    name: "Anthropic Claude",
-    placeholderKey: "sk-ant-...",
-    models: [
-      { id: "claude-3-5-haiku", name: "Claude 3.5 Haiku" },
-      { id: "claude-3-7-sonnet", name: "Claude 3.7 Sonnet" },
-    ],
-  },
-  groq: {
-    name: "Groq Cloud",
-    placeholderKey: "gsk_...",
-    models: [
-      { id: "llama-3.3-70b-versatile", name: "Llama 3.3 70B (Ultra Fast)" },
-      { id: "llama-3.2-11b-vision-preview", name: "Llama 3.2 11B Vision" },
-    ],
-  },
-  openrouter: {
-    name: "OpenRouter",
-    placeholderKey: "sk-or-v1-...",
-    models: [
-      { id: "deepseek/deepseek-chat:free", name: "DeepSeek V3 (Free Tier)" },
-      { id: "google/gemini-2.5-flash-preview", name: "Gemini 2.5 Flash" },
-    ],
-  },
-};
-
-const OPTIMAL_FALLBACK_MODELS: OptimalAiOption[] = [
-  {
-    id: "opt-1",
-    provider: "gemini",
-    providerName: "Google Gemini",
-    modelId: "gemini-2.5-flash-lite",
-    title: "Gemini 2.5 Flash-Lite",
-    tag: "Best Overall Fallback",
-    reason:
-      "Supports receipt photos & meal logs with the largest free daily token quota.",
-    speedLabel: "Fast (0.3s)",
-    quotaLabel: "Free Quota Available",
-  },
-  {
-    id: "opt-2",
-    provider: "groq",
-    providerName: "Groq Cloud",
-    modelId: "llama-3.3-70b-versatile",
-    title: "Llama 3.3 70B Versatile",
-    tag: "Fastest Response",
-    reason:
-      "Instant text responses for schedule agendas and finance categorization when main tokens run out.",
-    speedLabel: "Ultra Fast (0.18s)",
-    quotaLabel: "Free Tier Ready",
-  },
-  {
-    id: "opt-3",
-    provider: "openrouter",
-    providerName: "OpenRouter",
-    modelId: "deepseek/deepseek-chat:free",
-    title: "DeepSeek V3 (Free Endpoint)",
-    tag: "Zero-Cost Backup",
-    reason:
-      "Completely free community model so your assistant stays active even with 0 remaining credits.",
-    speedLabel: "Normal (0.5s)",
-    quotaLabel: "Unlimited Free Tier",
-  },
-];
+  if (lower.startsWith("sk-ant")) {
+    return { provider: "anthropic", providerName: "Anthropic Claude" };
+  }
+  if (lower.startsWith("sk-or")) {
+    return { provider: "openrouter", providerName: "OpenRouter" };
+  }
+  if (lower.startsWith("gsk_")) {
+    return { provider: "groq", providerName: "Groq Cloud" };
+  }
+  if (lower.startsWith("sk-")) {
+    return { provider: "openai", providerName: "OpenAI" };
+  }
+  return { provider: "gemini", providerName: "Google Gemini" };
+}
 
 const DEFAULT_STATE: UserSettingsState = {
   displayName: "Hamam",
@@ -155,14 +103,16 @@ const DEFAULT_STATE: UserSettingsState = {
   timezone: "Asia/Jakarta",
   timeFormat: "24h",
   localConnected: true,
-  googleConnected: true,
-  googleEmail: "hamam.workspace@gmail.com",
+  googleConnected: false,
+  googleEmail: "",
   aiMode: "builtin",
+  activeKeyId: null,
+  externalKeys: [],
   activeProvider: "gemini",
   activeModel: "gemini-2.5-flash",
   apiKey: "",
-  autoSwitchOnTokenOut: true,
-  fallbackModelName: "Gemini 2.5 Flash-Lite",
+  autoSwitchOptimalAi: true,
+  fallbackModelName: "PELITA Built-in AI",
 };
 
 export default function SettingsPage() {
@@ -170,69 +120,158 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Collapsible Change Password Panel
+  // Collapsible Change Password Panel (Khusus Akun Local)
   const [showPasswordDrawer, setShowPasswordDrawer] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassText, setShowPassText] = useState(false);
+  const [isUpdatingPass, setIsUpdatingPass] = useState(false);
   const [passwordStatus, setPasswordStatus] = useState<{
     type: "error" | "success";
     text: string;
   } | null>(null);
 
-  // AI & Token Optimizer States
-  const [showApiKey, setShowApiKey] = useState(false);
-  const [isScanningAi, setIsScanningAi] = useState(false);
-  const [showOptimalList, setShowOptimalList] = useState(false);
-
-  // Load settings from localStorage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<UserSettingsState>;
-        setSettings((prev) => ({ ...prev, ...parsed }));
-      }
-    } catch (e) {
-      console.error("Failed to read settings:", e);
-    }
-  }, []);
+  // State visibilitas teks API Key per item ID
+  const [visibleKeyIds, setVisibleKeyIds] = useState<Record<string, boolean>>(
+    {}
+  );
 
   function showToast(msg: string) {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    setTimeout(() => setToastMessage(null), 3200);
   }
 
-  function saveToStorage(next: UserSettingsState, message?: string) {
-    setSettings(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch (e) {
-      console.error("Failed to save settings:", e);
+  const broadcastSettingsToWorkspace = useCallback(
+    (next: UserSettingsState) => {
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+        window.dispatchEvent(
+          new CustomEvent(SETTINGS_SYNC_EVENT, { detail: next })
+        );
+      } catch (e) {
+        console.error("Failed to broadcast settings:", e);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    async function loadSettings() {
+      try {
+        const savedLocal = localStorage.getItem(SETTINGS_STORAGE_KEY);
+        if (savedLocal) {
+          const parsed = JSON.parse(savedLocal) as Partial<UserSettingsState>;
+          setSettings((prev) => ({
+            ...prev,
+            ...parsed,
+            externalKeys: Array.isArray(parsed.externalKeys)
+              ? parsed.externalKeys
+              : prev.externalKeys,
+          }));
+        }
+
+        const res = await fetch("/api/settings", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.settings) {
+            setSettings((prev) => ({
+              ...prev,
+              ...data.settings,
+              externalKeys: Array.isArray(data.settings.externalKeys)
+                ? data.settings.externalKeys
+                : [],
+            }));
+            broadcastSettingsToWorkspace(data.settings);
+          }
+        }
+      } catch (e) {
+        console.error("Failed to load settings:", e);
+      }
     }
+    loadSettings();
+  }, [broadcastSettingsToWorkspace]);
+
+  async function persistSettingsToBackend(
+    next: UserSettingsState,
+    message?: string
+  ) {
+    const activeExternal =
+      next.externalKeys.find(
+        (k) => k.id === next.activeKeyId && k.status === "connected"
+      ) || next.externalKeys.find((k) => k.status === "connected");
+
+    const normalized: UserSettingsState = {
+      ...next,
+      activeProvider: activeExternal?.provider || next.activeProvider,
+      activeModel: activeExternal?.selectedModel || next.activeModel,
+      apiKey: activeExternal?.apiKey || "",
+    };
+
+    setSettings(normalized);
+    broadcastSettingsToWorkspace(normalized);
+
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(normalized),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.settings) {
+          setSettings(data.settings);
+          broadcastSettingsToWorkspace(data.settings);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to persist settings to DB:", e);
+    }
+
     if (message) showToast(message);
   }
 
-  function handleSaveAll() {
+  async function handleSaveAll() {
     setIsSaving(true);
-    setTimeout(() => {
-      setIsSaving(false);
-      saveToStorage(settings, "All settings saved successfully.");
-    }, 300);
+    await persistSettingsToBackend(
+      settings,
+      "Workspace settings & AI configuration saved."
+    );
+    setIsSaving(false);
   }
 
-  function handlePasswordSubmit(e: React.FormEvent) {
+  async function handleToggleGoogleLink() {
+    const nextConnect = !settings.googleConnected;
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: settings.email,
+          toggleGoogle: nextConnect,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.settings) {
+          setSettings(data.settings);
+          broadcastSettingsToWorkspace(data.settings);
+        }
+      }
+      showToast(
+        nextConnect
+          ? `Google account (${settings.email}) linked! You can now sign in via both Local password and Google.`
+          : "Google OAuth unlinked. Your Local password login remains active."
+      );
+    } catch (err) {
+      console.error("Failed to toggle Google link:", err);
+    }
+  }
+
+  async function handlePasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
     setPasswordStatus(null);
 
-    if (!currentPassword) {
-      setPasswordStatus({
-        type: "error",
-        text: "Please enter your current password.",
-      });
-      return;
-    }
     if (
       newPassword.length < 8 ||
       !/[A-Za-z]/.test(newPassword) ||
@@ -252,40 +291,265 @@ export default function SettingsPage() {
       return;
     }
 
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    setPasswordStatus({
-      type: "success",
-      text: "Local account password updated!",
-    });
-    setTimeout(() => {
-      setShowPasswordDrawer(false);
-      setPasswordStatus(null);
-    }, 1500);
+    setIsUpdatingPass(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: settings.email,
+          currentPassword,
+          newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPasswordStatus({
+          type: "error",
+          text: data.error || "Failed to update local password.",
+        });
+        return;
+      }
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordStatus({
+        type: "success",
+        text:
+          data.message ||
+          "Local account password updated! Google connection remains intact.",
+      });
+      setTimeout(() => {
+        setShowPasswordDrawer(false);
+        setPasswordStatus(null);
+      }, 1800);
+    } catch {
+      setPasswordStatus({
+        type: "error",
+        text: "Network error while updating password.",
+      });
+    } finally {
+      setIsUpdatingPass(false);
+    }
   }
 
-  function handleFindOptimalAi() {
-    setIsScanningAi(true);
-    setShowOptimalList(true);
-    setTimeout(() => {
-      setIsScanningAi(false);
-    }, 500);
+  // =========================================================================
+  // HANDLER MULTI-API KEY EXTERNAL & AUTO-DETECT PROVIDER + MODELS
+  // =========================================================================
+  function handleAddExternalKeySlot() {
+    const newSlot: ExternalApiKeyItem = {
+      id: `key-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      apiKey: "",
+      provider: null,
+      providerName: "",
+      status: "editing",
+      availableModels: [],
+      selectedModel: "",
+      error: null,
+    };
+
+    setSettings((prev) => ({
+      ...prev,
+      externalKeys: [...prev.externalKeys, newSlot],
+    }));
   }
 
-  function handleSelectOptimalModel(opt: OptimalAiOption) {
-    const updated: UserSettingsState = {
+  function handleKeyInputChange(id: string, value: string) {
+    const detected = detectProviderClient(value);
+    setSettings((prev) => ({
+      ...prev,
+      externalKeys: prev.externalKeys.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              apiKey: value,
+              provider: detected ? detected.provider : null,
+              providerName: detected ? detected.providerName : "",
+              error: null,
+            }
+          : item
+      ),
+    }));
+  }
+
+  async function handleConnectApiKey(id: string) {
+    const target = settings.externalKeys.find((k) => k.id === id);
+    if (!target || target.apiKey.trim().length < 8) return;
+
+    setSettings((prev) => ({
+      ...prev,
+      externalKeys: prev.externalKeys.map((item) =>
+        item.id === id ? { ...item, status: "connecting", error: null } : item
+      ),
+    }));
+
+    try {
+      const res = await fetch("/api/ai/verify-key", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey: target.apiKey }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setSettings((prev) => ({
+          ...prev,
+          externalKeys: prev.externalKeys.map((item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  status: "editing",
+                  error: data.error || "Invalid API key.",
+                }
+              : item
+          ),
+        }));
+        return;
+      }
+
+      const fetchedModels: { id: string; name: string }[] = Array.isArray(
+        data.models
+      )
+        ? data.models
+        : [];
+      const chosenModel =
+        target.selectedModel &&
+        fetchedModels.some((m) => m.id === target.selectedModel)
+          ? target.selectedModel
+          : data.defaultModel || fetchedModels[0]?.id || "";
+
+      const cleanKey = target.apiKey.replace(/\s+/g, "");
+
+      const updatedKeys = settings.externalKeys.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              apiKey: cleanKey,
+              provider: data.provider as ProviderId,
+              providerName: String(data.providerName),
+              status: "connected" as const,
+              availableModels: fetchedModels,
+              selectedModel: chosenModel,
+              error: null,
+            }
+          : item
+      );
+
+      const nextState: UserSettingsState = {
+        ...settings,
+        aiMode: "custom",
+        activeKeyId: id,
+        externalKeys: updatedKeys,
+        activeProvider: data.provider,
+        activeModel: chosenModel,
+        apiKey: cleanKey,
+      };
+
+      await persistSettingsToBackend(
+        nextState,
+        `Connected to ${data.providerName} (${fetchedModels.length} models available).`
+      );
+    } catch {
+      setSettings((prev) => ({
+        ...prev,
+        externalKeys: prev.externalKeys.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: "editing",
+                error: "Network error while verifying API key.",
+              }
+            : item
+        ),
+      }));
+    }
+  }
+
+  function handleUnlockKeyForEdit(id: string) {
+    setSettings((prev) => ({
+      ...prev,
+      externalKeys: prev.externalKeys.map((item) =>
+        item.id === id ? { ...item, status: "editing", error: null } : item
+      ),
+    }));
+  }
+
+  async function handleRemoveExternalKey(id: string) {
+    const remaining = settings.externalKeys.filter((item) => item.id !== id);
+    const nextConnected = remaining.find((k) => k.status === "connected");
+
+    const nextState: UserSettingsState = {
+      ...settings,
+      externalKeys: remaining,
+      aiMode:
+        settings.activeKeyId === id
+          ? nextConnected
+            ? "custom"
+            : "builtin"
+          : settings.aiMode,
+      activeKeyId:
+        settings.activeKeyId === id
+          ? nextConnected?.id || null
+          : settings.activeKeyId,
+    };
+
+    await persistSettingsToBackend(nextState, "API key removed.");
+  }
+
+  async function handleSelectModelForKey(id: string, modelId: string) {
+    const updatedKeys = settings.externalKeys.map((item) =>
+      item.id === id ? { ...item, selectedModel: modelId } : item
+    );
+
+    const nextState: UserSettingsState = {
       ...settings,
       aiMode: "custom",
-      activeProvider: opt.provider,
-      activeModel: opt.modelId,
-      fallbackModelName: opt.title,
+      activeKeyId: id,
+      externalKeys: updatedKeys,
     };
-    saveToStorage(
-      updated,
-      `Switched active AI to ${opt.title} (${opt.providerName}).`
+
+    await persistSettingsToBackend(
+      nextState,
+      `Active model updated to ${modelId}.`
     );
   }
+
+  async function handleSelectActiveAiSource(
+    mode: "builtin" | "custom",
+    keyId?: string
+  ) {
+    const nextState: UserSettingsState = {
+      ...settings,
+      aiMode: mode,
+      activeKeyId: mode === "builtin" ? null : keyId || settings.activeKeyId,
+    };
+
+    await persistSettingsToBackend(
+      nextState,
+      mode === "builtin"
+        ? "Switched active AI to PELITA Built-in AI (Default)."
+        : "Switched active AI to selected External API Key."
+    );
+  }
+
+  const connectedExternalKeys = useMemo(
+    () => settings.externalKeys.filter((k) => k.status === "connected"),
+    [settings.externalKeys]
+  );
+
+  const activeAiSummaryLabel = useMemo(() => {
+    if (settings.aiMode === "builtin") {
+      return "PELITA Built-in AI (Default)";
+    }
+    const activeExt =
+      connectedExternalKeys.find((k) => k.id === settings.activeKeyId) ||
+      connectedExternalKeys[0];
+    if (activeExt) {
+      return `${activeExt.providerName} · ${activeExt.selectedModel}`;
+    }
+    return "PELITA Built-in AI (Default)";
+  }, [settings.aiMode, settings.activeKeyId, connectedExternalKeys]);
 
   const avatarLetter = (settings.displayName.trim()[0] || "H").toUpperCase();
 
@@ -303,7 +567,8 @@ export default function SettingsPage() {
             Settings
           </h1>
           <p className="text-[0.84rem] text-[var(--text-secondary)] mt-0.5">
-            Manage your profile, sign-in methods, timezone, and AI assistant.
+            Manage your profile, dual sign-in identity, timezone, and AI
+            assistant engine.
           </p>
         </div>
 
@@ -342,22 +607,30 @@ export default function SettingsPage() {
       )}
 
       {/* =====================================================================
-          SECTION 1: PROFILE & SIGN-IN ACCOUNTS (LOCAL + GOOGLE)
+          SECTION 1: PROFILE & UNIFIED SIGN-IN IDENTITY (LOCAL + GOOGLE)
          ===================================================================== */}
       <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col gap-5 transition-colors">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center text-sm font-black shrink-0">
-            {avatarLetter}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center text-sm font-black shrink-0">
+              {avatarLetter}
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                Profile &amp; Sign-In Accounts
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Your identity and connected login methods (both Local and Google
+                can be active together)
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">
-              Profile &amp; Sign-In Accounts
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Your identity and connected login methods (both Local and Google
-              can be active together)
-            </p>
-          </div>
+
+          {settings.localConnected && settings.googleConnected && (
+            <span className="px-2.5 py-1 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.62rem] font-bold uppercase tracking-wider">
+              Dual Login Active (Local + Google)
+            </span>
+          )}
         </div>
 
         {/* Display Name & Email */}
@@ -413,7 +686,7 @@ export default function SettingsPage() {
             Connected Login Methods
           </p>
 
-          {/* 1. Local Account Row + Inline Change Password Drawer */}
+          {/* 1. Local Account Row */}
           <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 overflow-hidden transition-all">
             <div className="p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -454,7 +727,6 @@ export default function SettingsPage() {
               </button>
             </div>
 
-            {/* Expandable Change Password Form (Only visible when clicked) */}
             {showPasswordDrawer && (
               <form
                 onSubmit={handlePasswordSubmit}
@@ -481,7 +753,7 @@ export default function SettingsPage() {
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="Current password"
-                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
+                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
                     />
                   </div>
                   <div>
@@ -493,7 +765,7 @@ export default function SettingsPage() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Min. 8 chars (A-Z, 0-9)"
-                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
+                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
                     />
                   </div>
                   <div>
@@ -505,7 +777,7 @@ export default function SettingsPage() {
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="Repeat new password"
-                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
+                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
                     />
                   </div>
                 </div>
@@ -539,9 +811,10 @@ export default function SettingsPage() {
                     </button>
                     <button
                       type="submit"
-                      className="px-3.5 py-1.5 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold cursor-pointer"
+                      disabled={isUpdatingPass}
+                      className="px-3.5 py-1.5 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold cursor-pointer disabled:opacity-60"
                     >
-                      Update Password
+                      {isUpdatingPass ? "Updating..." : "Update Password"}
                     </button>
                   </div>
                 </div>
@@ -579,7 +852,7 @@ export default function SettingsPage() {
                 </div>
                 <p className="text-[0.7rem] text-[var(--text-muted)] mt-0.5">
                   {settings.googleConnected
-                    ? `Linked to ${settings.googleEmail} · Works alongside Local password`
+                    ? `Linked to ${settings.email} · Works alongside Local password`
                     : "Connect your Google account for 1-click sign-in"}
                 </p>
               </div>
@@ -587,15 +860,7 @@ export default function SettingsPage() {
 
             <button
               type="button"
-              onClick={() => {
-                const next = !settings.googleConnected;
-                saveToStorage(
-                  { ...settings, googleConnected: next },
-                  next
-                    ? "Google account connected! You can now sign in with both Local and Google."
-                    : "Google account disconnected."
-                );
-              }}
+              onClick={handleToggleGoogleLink}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                 settings.googleConnected
                   ? "border-[var(--border-input)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -699,312 +964,358 @@ export default function SettingsPage() {
       </section>
 
       {/* =====================================================================
-          SECTION 3: AI ASSISTANT & EXTERNAL LLM API CONNECTION
+          SECTION 3: AI ASSISTANT & MULTI-API KEY ENGINE
          ===================================================================== */}
       <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col gap-5 transition-colors">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
               <Bot className="w-4 h-4 text-[var(--icon-important)]" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                AI Assistant &amp; API Connection
+                AI Assistant &amp; Multi-API Key Engine
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                Use PELITA&apos;s default built-in AI or connect your own
-                external LLM API key
+                Uses PELITA Built-in AI by default. Add one or more external API
+                keys with automatic provider &amp; model detection.
               </p>
             </div>
           </div>
+
+          <span className="px-2.5 py-1 rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[0.68rem] font-semibold text-[var(--text-primary)]">
+            Active Engine: <strong>{activeAiSummaryLabel}</strong>
+          </span>
         </div>
 
-        {/* 2 Simple Radio Choice Cards: Built-in Default AI vs Custom External API */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {/* Choice 1: Default Website AI */}
-          <button
-            type="button"
-            onClick={() =>
-              saveToStorage(
-                { ...settings, aiMode: "builtin" },
-                "Switched to PELITA Default Website AI."
-              )
+        {/* 1. DEFAULT CARD: PELITA BUILT-IN AI */}
+        <div
+          onClick={() => handleSelectActiveAiSource("builtin")}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              handleSelectActiveAiSource("builtin");
             }
-            className={`p-4 rounded-xl border text-left flex flex-col justify-between gap-2 transition cursor-pointer ${
-              settings.aiMode === "builtin"
-                ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/70 ring-1 ring-[var(--text-primary)]"
-                : "border-[var(--border-surface)] bg-transparent hover:bg-[var(--bg-supporting)]/40"
-            }`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                PELITA Built-in AI
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[0.6rem] font-bold bg-[var(--action-primary)] text-[var(--action-primary-text)]">
-                Default
-              </span>
+          }}
+          className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-4 transition cursor-pointer select-none ${
+            settings.aiMode === "builtin"
+              ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/75 ring-1 ring-[var(--text-primary)] shadow-2xs"
+              : "border-[var(--border-surface)] bg-[var(--bg-supporting)]/30 hover:bg-[var(--bg-supporting)]/60"
+          }`}
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0">
+              <Bot className="w-5 h-5" />
             </div>
-            <p className="text-[0.72rem] text-[var(--text-secondary)] leading-relaxed">
-              Ready out of the box. Uses the website&apos;s default AI engine
-              with zero setup.
-            </p>
-          </button>
-
-          {/* Choice 2: Connect External LLM API */}
-          <button
-            type="button"
-            onClick={() =>
-              setSettings((prev) => ({ ...prev, aiMode: "custom" }))
-            }
-            className={`p-4 rounded-xl border text-left flex flex-col justify-between gap-2 transition cursor-pointer ${
-              settings.aiMode === "custom"
-                ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/70 ring-1 ring-[var(--text-primary)]"
-                : "border-[var(--border-surface)] bg-transparent hover:bg-[var(--bg-supporting)]/40"
-            }`}
-          >
-            <div className="flex items-center justify-between w-full">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                Custom External LLM API
-              </span>
-              <Cpu className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-            </div>
-            <p className="text-[0.72rem] text-[var(--text-secondary)] leading-relaxed">
-              Connect your own API key from Gemini, OpenAI, Claude, Groq, or
-              OpenRouter.
-            </p>
-          </button>
-        </div>
-
-        {/* Progressive Form: Only shown when "Custom External LLM API" is selected */}
-        {settings.aiMode === "custom" && (
-          <div className="p-4 rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/40 flex flex-col gap-4 animate-in fade-in duration-150">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {/* Select Provider */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                  AI Provider
-                </label>
-                <div className="relative">
-                  <select
-                    value={settings.activeProvider}
-                    onChange={(e) => {
-                      const nextProv = e.target.value as ProviderId;
-                      setSettings((prev) => ({
-                        ...prev,
-                        activeProvider: nextProv,
-                        activeModel: PROVIDER_CATALOG[nextProv].models[0].id,
-                      }));
-                    }}
-                    className="w-full h-10 appearance-none bg-[var(--surface)] border border-[var(--border-input)] rounded-xl pl-3.5 pr-8 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] cursor-pointer"
-                  >
-                    {Object.entries(PROVIDER_CATALOG).map(([id, info]) => (
-                      <option key={id} value={id}>
-                        {info.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-
-              {/* Select Model */}
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                  AI Model
-                </label>
-                <div className="relative">
-                  <select
-                    value={settings.activeModel}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        activeModel: e.target.value,
-                      }))
-                    }
-                    className="w-full h-10 appearance-none bg-[var(--surface)] border border-[var(--border-input)] rounded-xl pl-3.5 pr-8 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] cursor-pointer"
-                  >
-                    {PROVIDER_CATALOG[settings.activeProvider].models.map(
-                      (m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      )
-                    )}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-            </div>
-
-            {/* API Key Input */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                API Key ({PROVIDER_CATALOG[settings.activeProvider].name})
-              </label>
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1 flex items-center">
-                  <Key className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 pointer-events-none" />
-                  <input
-                    type={showApiKey ? "text" : "password"}
-                    value={settings.apiKey}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        apiKey: e.target.value,
-                      }))
-                    }
-                    placeholder={`Paste your ${
-                      PROVIDER_CATALOG[settings.activeProvider].name
-                    } key (${
-                      PROVIDER_CATALOG[settings.activeProvider].placeholderKey
-                    })`}
-                    className="w-full h-10 bg-[var(--surface)] border border-[var(--border-input)] rounded-xl pl-9 pr-9 text-xs font-mono text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowApiKey((v) => !v)}
-                    className="absolute right-3 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    {showApiKey ? (
-                      <EyeOff className="w-3.5 h-3.5" />
-                    ) : (
-                      <Eye className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    saveToStorage(
-                      settings,
-                      `Connected to ${
-                        PROVIDER_CATALOG[settings.activeProvider].name
-                      } (${settings.activeModel}).`
-                    )
-                  }
-                  className="h-10 px-4 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold shrink-0 transition cursor-pointer"
-                >
-                  Connect AI
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ===================================================================
-            SMART FALLBACK: CARI AI OPTIMAL SAAT TOKEN HABIS
-           =================================================================== */}
-        <div className="pt-4 border-t border-[var(--border-surface)] flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[var(--icon-important)]" />
-                <h3 className="text-xs font-bold text-[var(--text-primary)]">
-                  Out of Tokens? Find Optimal Backup AI
-                </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-[var(--text-primary)]">
+                  PELITA Built-in AI
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[0.6rem] font-bold bg-[var(--action-primary)] text-[var(--action-primary-text)]">
+                  Default
+                </span>
+                <span className="px-2 py-0.5 rounded-md border border-[var(--border-surface)] bg-[var(--surface)] text-[0.6rem] font-medium text-[var(--text-muted)]">
+                  Local Ollama Ready
+                </span>
               </div>
-              <p className="text-[0.72rem] text-[var(--text-secondary)] mt-0.5">
-                Automatically switch or scan for the best free/available AI
-                model when your token quota runs out.
+              <p className="text-[0.72rem] text-[var(--text-secondary)] mt-1">
+                Selected automatically by default. Works out of the box without
+                requiring an external API key.
               </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {/* Toggle Auto-Switch */}
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !settings.autoSwitchOnTokenOut;
-                  saveToStorage(
-                    { ...settings, autoSwitchOnTokenOut: next },
-                    next
-                      ? "Auto-switch on token exhaustion enabled."
-                      : "Auto-switch on token exhaustion disabled."
-                  );
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                  settings.autoSwitchOnTokenOut
-                    ? "bg-[var(--bg-supporting)] border-[var(--border-input)] text-[var(--text-primary)]"
-                    : "bg-transparent border-[var(--border-surface)] text-[var(--text-muted)]"
-                }`}
-              >
-                Auto-Switch: {settings.autoSwitchOnTokenOut ? "ON" : "OFF"}
-              </button>
-
-              {/* Scan Button */}
-              <button
-                type="button"
-                disabled={isScanningAi}
-                onClick={handleFindOptimalAi}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold transition cursor-pointer disabled:opacity-60"
-              >
-                {isScanningAi ? (
-                  <Loader mode="inline" size="xs" label="Scanning..." />
-                ) : (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Find Optimal AI</span>
-                  </>
-                )}
-              </button>
             </div>
           </div>
 
-          {/* List of Optimal AI Models (Shown when user clicks "Find Optimal AI") */}
-          {showOptimalList && !isScanningAi && (
-            <div className="grid grid-cols-1 gap-2.5 pt-1 animate-in fade-in duration-150">
-              {OPTIMAL_FALLBACK_MODELS.map((opt) => {
-                const isCurrent =
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                settings.aiMode === "builtin"
+                  ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                  : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+              }`}
+            >
+              {settings.aiMode === "builtin" ? "Active Default" : "Use Default"}
+            </span>
+          </div>
+        </div>
+
+        {/* 2. DAFTAR EXTERNAL API KEYS & TOMBOL ADD API KEY */}
+        <div className="flex flex-col gap-3 pt-2 border-t border-[var(--border-surface)]">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-xs font-bold text-[var(--text-primary)]">
+                External LLM API Keys ({settings.externalKeys.length})
+              </h3>
+              <p className="text-[0.7rem] text-[var(--text-muted)]">
+                Paste your API key — the system automatically detects the
+                provider and loads available models
+              </p>
+            </div>
+          </div>
+
+          {settings.externalKeys.length > 0 && (
+            <div className="flex flex-col gap-3">
+              {settings.externalKeys.map((item, index) => {
+                const liveDetected = detectProviderClient(item.apiKey);
+                const canClickConnect = item.apiKey.trim().length >= 8;
+                const isConnected = item.status === "connected";
+                const isConnecting = item.status === "connecting";
+                const isLocked = isConnected || isConnecting;
+                const isKeyVisible = Boolean(visibleKeyIds[item.id]);
+                const isActiveExternal =
                   settings.aiMode === "custom" &&
-                  settings.activeModel === opt.modelId;
+                  settings.activeKeyId === item.id;
 
                 return (
                   <div
-                    key={opt.id}
-                    className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-[var(--border-input)] transition"
+                    key={item.id}
+                    className={`rounded-xl border p-4 flex flex-col gap-3.5 transition ${
+                      isActiveExternal
+                        ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/70 ring-1 ring-[var(--text-primary)]"
+                        : "border-[var(--border-surface)] bg-[var(--bg-supporting)]/35"
+                    }`}
                   >
-                    <div className="min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-[var(--text-primary)]">
-                          {opt.title}
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
+                          <Cpu className="w-3.5 h-3.5 text-[var(--icon-important)]" />
+                          <span>API Key #{index + 1}</span>
                         </span>
-                        <span className="text-[0.68rem] text-[var(--text-muted)]">
-                          by {opt.providerName}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--border-surface)] text-[0.6rem] font-bold text-[var(--text-primary)]">
-                          {opt.tag}
-                        </span>
+
+                        {liveDetected ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-surface)] text-[0.65rem] font-bold text-[var(--text-primary)]">
+                            <Check className="w-2.5 h-2.5" />
+                            Auto-Detected:{" "}
+                            {item.providerName || liveDetected.providerName}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full border border-[var(--border-surface)] text-[0.62rem] font-medium text-[var(--text-muted)]">
+                            Waiting for valid API key...
+                          </span>
+                        )}
                       </div>
-                      <p className="text-[0.72rem] text-[var(--text-secondary)] mt-1">
-                        {opt.reason}
-                      </p>
-                      <div className="flex items-center gap-3 mt-1.5 text-[0.65rem] text-[var(--text-muted)]">
-                        <span className="inline-flex items-center gap-1 font-medium text-[var(--text-primary)]">
-                          <Zap className="w-3 h-3" />
-                          {opt.speedLabel}
-                        </span>
-                        <span>·</span>
-                        <span>{opt.quotaLabel}</span>
+
+                      <div className="flex items-center gap-2">
+                        {isConnected && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleSelectActiveAiSource("custom", item.id)
+                            }
+                            className={`px-2.5 py-1 rounded-lg text-[0.68rem] font-semibold border transition cursor-pointer ${
+                              isActiveExternal
+                                ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {isActiveExternal
+                              ? "Active in Chat"
+                              : "Use This Key"}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveExternalKey(item.id)}
+                          title="Remove API key"
+                          className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)] transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleSelectOptimalModel(opt)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 ${
-                        isCurrent
-                          ? "border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)]"
-                          : "border-[var(--action-primary)] bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)]"
-                      }`}
-                    >
-                      {isCurrent ? "Currently Active" : "Use This AI"}
-                    </button>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <div className="relative flex-1 flex items-center">
+                        <Key className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 pointer-events-none" />
+                        <input
+                          type={isKeyVisible ? "text" : "password"}
+                          value={item.apiKey}
+                          readOnly={isLocked}
+                          disabled={isLocked}
+                          onChange={(e) =>
+                            handleKeyInputChange(item.id, e.target.value)
+                          }
+                          placeholder="Paste API key (AIzaSy..., sk-proj-..., sk-ant-..., gsk_..., sk-or-...)"
+                          className={`w-full h-10 rounded-xl border pl-9 pr-9 text-xs font-mono outline-none transition [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden ${
+                            isLocked
+                              ? "bg-[var(--bg-supporting)] border-[var(--border-surface)] text-[var(--text-secondary)] cursor-not-allowed select-none"
+                              : "bg-[var(--surface)] border-[var(--border-input)] text-[var(--text-primary)] focus:border-[var(--text-primary)]"
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVisibleKeyIds((prev) => ({
+                              ...prev,
+                              [item.id]: !prev[item.id],
+                            }))
+                          }
+                          className="absolute right-3 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                          title={isKeyVisible ? "Hide key" : "Show key"}
+                        >
+                          {isKeyVisible ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isConnected ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled
+                              className="h-10 px-4 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 opacity-80 cursor-not-allowed"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[var(--icon-important)]" />
+                              <span>Connected</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleUnlockKeyForEdit(item.id)}
+                              className="h-10 px-3.5 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 transition cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canClickConnect || isConnecting}
+                            onClick={() => handleConnectApiKey(item.id)}
+                            className="h-10 px-4 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            {isConnecting ? (
+                              <Loader
+                                mode="inline"
+                                size="xs"
+                                label="Connecting..."
+                              />
+                            ) : (
+                              "Connect"
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {item.error && (
+                      <p className="text-[0.7rem] text-[var(--text-primary)] font-medium flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{item.error}</span>
+                      </p>
+                    )}
+
+                    {isConnected && item.availableModels.length > 0 && (
+                      <div className="pt-2 border-t border-[var(--border-surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 animate-in fade-in duration-150">
+                        <div>
+                          <span className="text-xs font-semibold text-[var(--text-primary)] block">
+                            Available Models on This API Key (
+                            {item.availableModels.length})
+                          </span>
+                          <span className="text-[0.68rem] text-[var(--text-muted)]">
+                            Automatically fetched from {item.providerName}
+                          </span>
+                        </div>
+
+                        <div className="relative min-w-[240px]">
+                          <select
+                            aria-label="Select AI Model"
+                            value={item.selectedModel}
+                            onChange={(e) =>
+                              handleSelectModelForKey(item.id, e.target.value)
+                            }
+                            className="w-full h-9 appearance-none bg-[var(--surface)] border border-[var(--border-input)] rounded-xl pl-3.5 pr-8 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] cursor-pointer"
+                          >
+                            {item.availableModels.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={handleAddExternalKeySlot}
+            className="w-full py-2.5 px-4 rounded-xl border border-dashed border-[var(--border-input)] bg-[var(--bg-supporting)]/40 hover:bg-[var(--bg-supporting)] hover:border-[var(--text-primary)] text-xs font-semibold text-[var(--text-primary)] flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>
+              {settings.externalKeys.length === 0
+                ? "Add External API Key"
+                : "Add Another API Key"}
+            </span>
+          </button>
+        </div>
+
+        {/* 3. AUTO-SWITCH OPTIMAL AI */}
+        <div className="pt-4 border-t border-[var(--border-surface)]">
+          <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-4 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3 max-w-xl">
+              <div className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border-surface)] flex items-center justify-center shrink-0 mt-0.5">
+                <Sparkles className="w-4 h-4 text-[var(--icon-important)]" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-bold text-[var(--text-primary)]">
+                    Auto-Switch Optimal AI Model
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-surface)] text-[0.6rem] font-semibold text-[var(--text-secondary)]">
+                    {1 + connectedExternalKeys.length} AI{" "}
+                    {1 + connectedExternalKeys.length === 1
+                      ? "Source"
+                      : "Sources"}{" "}
+                    Available
+                  </span>
+                </div>
+                <p className="text-[0.72rem] text-[var(--text-secondary)] mt-1 leading-relaxed">
+                  Automatically selects the most optimal AI model across PELITA
+                  Built-in AI and your connected external API keys for each
+                  response, and seamlessly switches if a key runs out of tokens.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.autoSwitchOptimalAi}
+              onClick={() => {
+                const next = !settings.autoSwitchOptimalAi;
+                persistSettingsToBackend(
+                  { ...settings, autoSwitchOptimalAi: next },
+                  next
+                    ? "Auto-Switch Optimal AI enabled across all available models."
+                    : "Auto-Switch Optimal AI disabled."
+                );
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
+                settings.autoSwitchOptimalAi
+                  ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)] shadow-2xs"
+                  : "bg-[var(--surface)] text-[var(--text-muted)] border-[var(--border-input)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {settings.autoSwitchOptimalAi
+                ? "Auto-Switch: ON"
+                : "Auto-Switch: OFF"}
+            </button>
+          </div>
         </div>
       </section>
     </div>

@@ -6,6 +6,7 @@ import {
   createUserSession,
   initializeDefaultUserResources,
 } from "@/lib/auth";
+import { setGoogleConnectionByEmail } from "@/lib/settings-auth-store";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -34,7 +35,10 @@ export async function GET(request: Request) {
     const tokenData = await tokenRes.json();
     if (!tokenRes.ok || !tokenData.access_token) {
       return NextResponse.redirect(
-        new URL("/sign-in?error=Failed+to+exchange+Google+OAuth+token", request.url)
+        new URL(
+          "/sign-in?error=Failed+to+exchange+Google+OAuth+token",
+          request.url
+        )
       );
     }
 
@@ -51,24 +55,26 @@ export async function GET(request: Request) {
 
     if (!email) {
       return NextResponse.redirect(
-        new URL("/sign-in?error=Could+not+retrieve+email+from+Google", request.url)
-      );
-    }
-
-    let user = await prisma.users.findUnique({ where: { email } });
-
-    // Penegakan SRS-FR-AUTH-04 & TC-02-03: Tolak penggabungan akun otomatis jika email sudah terdaftar sebagai akun LOCAL
-    if (user && user.auth_method === "LOCAL") {
-      return NextResponse.redirect(
         new URL(
-          "/sign-in?error=An+account+with+this+email+already+exists+as+a+Local+Account.+Automatic+account+linking+is+disabled;+please+sign+in+with+your+email+and+password.",
+          "/sign-in?error=Could+not+retrieve+email+from+Google",
           request.url
         )
       );
     }
 
-    // Jika akun Google belum ada di database, buat akun baru dengan auth_method = GOOGLE
-    if (!user) {
+    let user = await prisma.users.findUnique({ where: { email } });
+
+    if (user) {
+      // Jika akun sudah ada (misalnya akun LOCAL dengan email yang sama),
+      // verifikasi emailnya dan tautkan Google tanpa menghapus password_hash Local
+      if (!user.email_verified) {
+        user = await prisma.users.update({
+          where: { id: user.id },
+          data: { email_verified: true },
+        });
+      }
+    } else {
+      // Jika belum ada akun dengan email tersebut, buat akun baru
       const newUserId = crypto.randomUUID();
       user = await prisma.users.create({
         data: {
@@ -88,12 +94,18 @@ export async function GET(request: Request) {
       await initializeDefaultUserResources(newUserId);
     }
 
+    // Tandai bahwa Google OAuth telah terhubung untuk email ini
+    await setGoogleConnectionByEmail(email, true);
+
     await createUserSession(user.id);
     return NextResponse.redirect(new URL("/dashboard", request.url));
   } catch (error) {
     console.error("[GET /api/auth/google/callback] Error:", error);
     return NextResponse.redirect(
-      new URL("/sign-in?error=Google+Sign-In+failed+due+to+server+error", request.url)
+      new URL(
+        "/sign-in?error=Google+Sign-In+failed+due+to+server+error",
+        request.url
+      )
     );
   }
 }
