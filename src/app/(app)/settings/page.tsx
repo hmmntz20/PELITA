@@ -23,6 +23,7 @@ import {
   Pencil,
   Trash2,
   Cpu,
+  X,
 } from "lucide-react";
 import { Loader } from "@/components/ui/loader";
 
@@ -61,17 +62,17 @@ export interface UserSettingsState {
   activeModel: string;
   apiKey: string;
   autoSwitchOptimalAi: boolean;
-  autoSwitchOnTokenOut?: boolean;
   fallbackModelName: string;
 }
 
 export const SETTINGS_STORAGE_KEY = "pelita-settings-v2";
 export const SETTINGS_SYNC_EVENT = "pelita-settings-updated";
+export const DEFAULT_OLLAMA_MODEL_ID = "jetelain/Qwen3.8-27B:iq3";
 
-/**
- * Deteksi otomatis AI Provider berdasarkan awalan API Key
- * (Fleksibel agar API Key Gemini selalu terdeteksi dan tombol Connect langsung aktif)
- */
+export function normalizeSelectedOllamaModel(): string {
+  return DEFAULT_OLLAMA_MODEL_ID;
+}
+
 export function detectProviderClient(
   rawKey: string
 ): { provider: ProviderId; providerName: string } | null {
@@ -111,16 +112,25 @@ const DEFAULT_STATE: UserSettingsState = {
   activeProvider: "gemini",
   activeModel: "gemini-2.5-flash",
   apiKey: "",
-  autoSwitchOptimalAi: true,
-  fallbackModelName: "PELITA Built-in AI",
+  autoSwitchOptimalAi: false,
+  fallbackModelName: DEFAULT_OLLAMA_MODEL_ID,
 };
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<UserSettingsState>(DEFAULT_STATE);
-  const [isSaving, setIsSaving] = useState(false);
+  const [savedProfileBaseline, setSavedProfileBaseline] = useState<{
+    displayName: string;
+    timezone: string;
+    timeFormat: TimeFormatType;
+  }>({
+    displayName: DEFAULT_STATE.displayName,
+    timezone: DEFAULT_STATE.timezone,
+    timeFormat: DEFAULT_STATE.timeFormat,
+  });
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Collapsible Change Password Panel (Khusus Akun Local)
+  // Change Local Password Drawer
   const [showPasswordDrawer, setShowPasswordDrawer] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -135,6 +145,11 @@ export default function SettingsPage() {
   // State visibilitas teks API Key per item ID
   const [visibleKeyIds, setVisibleKeyIds] = useState<Record<string, boolean>>(
     {}
+  );
+
+  // State Modal Validasi Konfirmasi Hapus API Key
+  const [keyToDelete, setKeyToDelete] = useState<ExternalApiKeyItem | null>(
+    null
   );
 
   function showToast(msg: string) {
@@ -162,27 +177,47 @@ export default function SettingsPage() {
         const savedLocal = localStorage.getItem(SETTINGS_STORAGE_KEY);
         if (savedLocal) {
           const parsed = JSON.parse(savedLocal) as Partial<UserSettingsState>;
-          setSettings((prev) => ({
-            ...prev,
-            ...parsed,
-            externalKeys: Array.isArray(parsed.externalKeys)
-              ? parsed.externalKeys
-              : prev.externalKeys,
-          }));
+          setSettings((prev) => {
+            const merged = {
+              ...prev,
+              ...parsed,
+              fallbackModelName: DEFAULT_OLLAMA_MODEL_ID,
+              autoSwitchOptimalAi: Boolean(parsed.autoSwitchOptimalAi ?? false),
+              externalKeys: Array.isArray(parsed.externalKeys)
+                ? parsed.externalKeys
+                : prev.externalKeys,
+            };
+            setSavedProfileBaseline({
+              displayName: merged.displayName,
+              timezone: merged.timezone,
+              timeFormat: merged.timeFormat,
+            });
+            return merged;
+          });
         }
 
         const res = await fetch("/api/settings", { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           if (data.settings) {
-            setSettings((prev) => ({
-              ...prev,
+            const loaded: UserSettingsState = {
+              ...DEFAULT_STATE,
               ...data.settings,
+              fallbackModelName: DEFAULT_OLLAMA_MODEL_ID,
+              autoSwitchOptimalAi: Boolean(
+                data.settings.autoSwitchOptimalAi ?? false
+              ),
               externalKeys: Array.isArray(data.settings.externalKeys)
                 ? data.settings.externalKeys
                 : [],
-            }));
-            broadcastSettingsToWorkspace(data.settings);
+            };
+            setSettings(loaded);
+            setSavedProfileBaseline({
+              displayName: loaded.displayName,
+              timezone: loaded.timezone,
+              timeFormat: loaded.timeFormat,
+            });
+            broadcastSettingsToWorkspace(loaded);
           }
         }
       } catch (e) {
@@ -191,6 +226,15 @@ export default function SettingsPage() {
     }
     loadSettings();
   }, [broadcastSettingsToWorkspace]);
+
+  // Cek apakah ada perubahan pada Profile & Timezone yang belum disimpan
+  const hasUnsavedProfileOrTimezone = useMemo(() => {
+    return (
+      settings.displayName.trim() !== savedProfileBaseline.displayName.trim() ||
+      settings.timezone !== savedProfileBaseline.timezone ||
+      settings.timeFormat !== savedProfileBaseline.timeFormat
+    );
+  }, [settings, savedProfileBaseline]);
 
   async function persistSettingsToBackend(
     next: UserSettingsState,
@@ -203,6 +247,7 @@ export default function SettingsPage() {
 
     const normalized: UserSettingsState = {
       ...next,
+      fallbackModelName: DEFAULT_OLLAMA_MODEL_ID,
       activeProvider: activeExternal?.provider || next.activeProvider,
       activeModel: activeExternal?.selectedModel || next.activeModel,
       apiKey: activeExternal?.apiKey || "",
@@ -220,8 +265,12 @@ export default function SettingsPage() {
       if (res.ok) {
         const data = await res.json();
         if (data.settings) {
-          setSettings(data.settings);
-          broadcastSettingsToWorkspace(data.settings);
+          const synced: UserSettingsState = {
+            ...data.settings,
+            fallbackModelName: DEFAULT_OLLAMA_MODEL_ID,
+          };
+          setSettings(synced);
+          broadcastSettingsToWorkspace(synced);
         }
       }
     } catch (e) {
@@ -231,13 +280,19 @@ export default function SettingsPage() {
     if (message) showToast(message);
   }
 
-  async function handleSaveAll() {
-    setIsSaving(true);
+  // Tombol Save Changes khusus untuk menyimpan Profile, Timezone & Time Format
+  async function handleSaveProfileAndRegional() {
+    setIsSavingProfile(true);
     await persistSettingsToBackend(
       settings,
-      "Workspace settings & AI configuration saved."
+      "Profile, timezone & regional preferences saved."
     );
-    setIsSaving(false);
+    setSavedProfileBaseline({
+      displayName: settings.displayName,
+      timezone: settings.timezone,
+      timeFormat: settings.timeFormat,
+    });
+    setIsSavingProfile(false);
   }
 
   async function handleToggleGoogleLink() {
@@ -260,8 +315,8 @@ export default function SettingsPage() {
       }
       showToast(
         nextConnect
-          ? `Google account (${settings.email}) linked! You can now sign in via both Local password and Google.`
-          : "Google OAuth unlinked. Your Local password login remains active."
+          ? `Google account (${settings.email}) linked!`
+          : "Google OAuth unlinked."
       );
     } catch (err) {
       console.error("Failed to toggle Google link:", err);
@@ -316,9 +371,7 @@ export default function SettingsPage() {
       setConfirmPassword("");
       setPasswordStatus({
         type: "success",
-        text:
-          data.message ||
-          "Local account password updated! Google connection remains intact.",
+        text: "Local account password updated!",
       });
       setTimeout(() => {
         setShowPasswordDrawer(false);
@@ -335,7 +388,7 @@ export default function SettingsPage() {
   }
 
   // =========================================================================
-  // HANDLER MULTI-API KEY EXTERNAL & AUTO-DETECT PROVIDER + MODELS
+  // HANDLER MULTI-API KEY (AUTO-SAVE SECARA INSTAN TANPA TOMBOL SAVE CHANGES)
   // =========================================================================
   function handleAddExternalKeySlot() {
     const newSlot: ExternalApiKeyItem = {
@@ -448,7 +501,7 @@ export default function SettingsPage() {
 
       await persistSettingsToBackend(
         nextState,
-        `Connected to ${data.providerName} (${fetchedModels.length} models available).`
+        `Connected to ${data.providerName} (${fetchedModels.length} models ready).`
       );
     } catch {
       setSettings((prev) => ({
@@ -475,7 +528,7 @@ export default function SettingsPage() {
     }));
   }
 
-  async function handleRemoveExternalKey(id: string) {
+  async function executeRemoveKey(id: string) {
     const remaining = settings.externalKeys.filter((item) => item.id !== id);
     const nextConnected = remaining.find((k) => k.status === "connected");
 
@@ -497,6 +550,21 @@ export default function SettingsPage() {
     await persistSettingsToBackend(nextState, "API key removed.");
   }
 
+  async function handleTrashClick(item: ExternalApiKeyItem) {
+    if (!item.apiKey.trim()) {
+      await executeRemoveKey(item.id);
+    } else {
+      setKeyToDelete(item);
+    }
+  }
+
+  async function handleConfirmDeleteKey() {
+    if (!keyToDelete) return;
+    const id = keyToDelete.id;
+    setKeyToDelete(null);
+    await executeRemoveKey(id);
+  }
+
   async function handleSelectModelForKey(id: string, modelId: string) {
     const updatedKeys = settings.externalKeys.map((item) =>
       item.id === id ? { ...item, selectedModel: modelId } : item
@@ -504,23 +572,24 @@ export default function SettingsPage() {
 
     const nextState: UserSettingsState = {
       ...settings,
-      aiMode: "custom",
+      aiMode: settings.autoSwitchOptimalAi ? settings.aiMode : "custom",
       activeKeyId: id,
       externalKeys: updatedKeys,
     };
 
     await persistSettingsToBackend(
       nextState,
-      `Active model updated to ${modelId}.`
+      `Selected model updated to ${modelId}.`
     );
   }
 
-  async function handleSelectActiveAiSource(
+  async function handleSelectSingleAiSource(
     mode: "builtin" | "custom",
     keyId?: string
   ) {
     const nextState: UserSettingsState = {
       ...settings,
+      autoSwitchOptimalAi: false,
       aiMode: mode,
       activeKeyId: mode === "builtin" ? null : keyId || settings.activeKeyId,
     };
@@ -528,7 +597,7 @@ export default function SettingsPage() {
     await persistSettingsToBackend(
       nextState,
       mode === "builtin"
-        ? "Switched active AI to PELITA Built-in AI (Default)."
+        ? "Switched active AI to PELITA Built-in AI."
         : "Switched active AI to selected External API Key."
     );
   }
@@ -538,9 +607,17 @@ export default function SettingsPage() {
     [settings.externalKeys]
   );
 
+  const isAllEnginesActivePool = settings.autoSwitchOptimalAi;
+  const isBuiltInCardActive =
+    isAllEnginesActivePool || settings.aiMode === "builtin";
+
   const activeAiSummaryLabel = useMemo(() => {
+    if (isAllEnginesActivePool) {
+      const totalActive = 1 + connectedExternalKeys.length;
+      return `Auto-Switch (${totalActive} Active)`;
+    }
     if (settings.aiMode === "builtin") {
-      return "PELITA Built-in AI (Default)";
+      return "PELITA Built-in AI";
     }
     const activeExt =
       connectedExternalKeys.find((k) => k.id === settings.activeKeyId) ||
@@ -548,45 +625,32 @@ export default function SettingsPage() {
     if (activeExt) {
       return `${activeExt.providerName} · ${activeExt.selectedModel}`;
     }
-    return "PELITA Built-in AI (Default)";
-  }, [settings.aiMode, settings.activeKeyId, connectedExternalKeys]);
+    return "PELITA Built-in AI";
+  }, [
+    isAllEnginesActivePool,
+    settings.aiMode,
+    settings.activeKeyId,
+    connectedExternalKeys,
+  ]);
 
   const avatarLetter = (settings.displayName.trim()[0] || "H").toUpperCase();
 
   return (
     <div className="w-full max-w-[1120px] mx-auto px-6 sm:px-8 py-7 flex flex-col gap-6 text-[var(--text-primary)]">
       {/* =====================================================================
-          HEADER & SAVE BUTTON
+          PAGE TITLE (Tanpa tombol Save mengambang di pojok atas agar jelas)
          ===================================================================== */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-[0.65rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-semibold mb-1">
-            WORKSPACE PREFERENCES
-          </p>
-          <h1 className="text-[1.85rem] sm:text-[2rem] font-black tracking-tight text-[var(--text-primary)] leading-tight">
-            Settings
-          </h1>
-          <p className="text-[0.84rem] text-[var(--text-secondary)] mt-0.5">
-            Manage your profile, dual sign-in identity, timezone, and AI
-            assistant engine.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={handleSaveAll}
-          className="flex items-center gap-2 bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] px-4 py-2.5 rounded-xl text-xs font-semibold shadow-2xs active:translate-y-px transition cursor-pointer disabled:opacity-60"
-        >
-          {isSaving ? (
-            <Loader mode="inline" size="xs" label="Saving..." />
-          ) : (
-            <>
-              <Save className="w-4 h-4" />
-              <span>Save Changes</span>
-            </>
-          )}
-        </button>
+      <div>
+        <p className="text-[0.65rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-semibold mb-1">
+          WORKSPACE PREFERENCES
+        </p>
+        <h1 className="text-[1.85rem] sm:text-[2rem] font-black tracking-tight text-[var(--text-primary)] leading-tight">
+          Settings
+        </h1>
+        <p className="text-[0.84rem] text-[var(--text-secondary)] mt-0.5">
+          Manage your profile, dual sign-in identity, timezone, and AI assistant
+          engine.
+        </p>
       </div>
 
       {/* Toast Notification */}
@@ -607,364 +671,394 @@ export default function SettingsPage() {
       )}
 
       {/* =====================================================================
-          SECTION 1: PROFILE & UNIFIED SIGN-IN IDENTITY (LOCAL + GOOGLE)
+          UNIFIED CARD 1: PROFILE, SIGN-IN & REGIONAL PREFERENCES
+          (Memiliki Footer khusus dengan tombol "Save Profile & Timezone" sendiri!)
          ===================================================================== */}
-      <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col gap-5 transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center text-sm font-black shrink-0">
-              {avatarLetter}
+      <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl shadow-2xs overflow-hidden flex flex-col transition-colors">
+        {/* Bagian A: Profile & Sign-In */}
+        <div className="p-5 sm:p-6 flex flex-col gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center text-sm font-black shrink-0">
+                {avatarLetter}
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                  Profile &amp; Sign-In Accounts
+                </h2>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Your identity and connected login methods (Local and Google
+                  can be active together)
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                Profile &amp; Sign-In Accounts
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Your identity and connected login methods (both Local and Google
-                can be active together)
-              </p>
+
+            {hasUnsavedProfileOrTimezone && (
+              <span className="px-2.5 py-1 rounded-full bg-[var(--bg-supporting)] border border-[var(--border-input)] text-[0.65rem] font-bold text-[var(--text-primary)]">
+                Unsaved changes
+              </span>
+            )}
+          </div>
+
+          {/* Display Name & Email */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="display-name-input"
+                className="text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Display Name
+              </label>
+              <div className="relative flex items-center">
+                <User className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 pointer-events-none" />
+                <input
+                  id="display-name-input"
+                  type="text"
+                  value={settings.displayName}
+                  onChange={(e) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      displayName: e.target.value,
+                    }))
+                  }
+                  placeholder="Enter your name"
+                  className="w-full h-10 bg-transparent border border-[var(--border-input)] rounded-xl pl-9 pr-3 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] transition"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="email-input"
+                className="text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                Email Address
+              </label>
+              <div className="relative flex items-center">
+                <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 pointer-events-none" />
+                <input
+                  id="email-input"
+                  type="email"
+                  value={settings.email}
+                  readOnly
+                  className="w-full h-10 bg-[var(--bg-supporting)] border border-[var(--border-surface)] rounded-xl pl-9 pr-3 text-xs font-medium text-[var(--text-secondary)] outline-none cursor-default"
+                />
+              </div>
             </div>
           </div>
 
-          {settings.localConnected && settings.googleConnected && (
-            <span className="px-2.5 py-1 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.62rem] font-bold uppercase tracking-wider">
-              Dual Login Active (Local + Google)
-            </span>
-          )}
-        </div>
+          {/* Connected Accounts List: Local & Google */}
+          <div className="pt-4 border-t border-[var(--border-surface)] flex flex-col gap-3">
+            <p className="text-xs font-bold text-[var(--text-primary)]">
+              Connected Login Methods
+            </p>
 
-        {/* Display Name & Email */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="display-name-input"
-              className="text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              Display Name
-            </label>
-            <div className="relative flex items-center">
-              <User className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 pointer-events-none" />
-              <input
-                id="display-name-input"
-                type="text"
-                value={settings.displayName}
-                onChange={(e) =>
-                  setSettings((prev) => ({
-                    ...prev,
-                    displayName: e.target.value,
-                  }))
-                }
-                placeholder="Enter your name"
-                className="w-full h-10 bg-transparent border border-[var(--border-input)] rounded-xl pl-9 pr-3 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] transition"
-              />
+            {/* 1. Local Account Row */}
+            <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 overflow-hidden transition-all">
+              <div className="p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4 text-[var(--icon-important)]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[var(--text-primary)]">
+                        Local Account (Email &amp; Password)
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-surface)] text-[0.62rem] font-semibold text-[var(--text-primary)]">
+                        <Check className="w-2.5 h-2.5" />
+                        Connected
+                      </span>
+                    </div>
+                    <p className="text-[0.7rem] text-[var(--text-muted)] mt-0.5">
+                      Sign in directly using {settings.email} and your password
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPasswordDrawer((prev) => !prev);
+                    setPasswordStatus(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-primary)] transition cursor-pointer"
+                >
+                  <Key className="w-3.5 h-3.5" />
+                  <span>Change Password</span>
+                  {showPasswordDrawer ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+
+              {showPasswordDrawer && (
+                <form
+                  onSubmit={handlePasswordSubmit}
+                  className="px-4 pb-4 pt-3 border-t border-[var(--border-surface)] bg-[var(--surface)] flex flex-col gap-3.5 animate-in fade-in duration-150"
+                >
+                  {passwordStatus && (
+                    <div className="rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] flex items-center gap-2">
+                      {passwordStatus.type === "success" ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>{passwordStatus.text}</span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[0.7rem] font-semibold text-[var(--text-secondary)] mb-1">
+                        Current Password
+                      </label>
+                      <input
+                        type={showPassText ? "text" : "password"}
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Current password"
+                        className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[0.7rem] font-semibold text-[var(--text-secondary)] mb-1">
+                        New Password
+                      </label>
+                      <input
+                        type={showPassText ? "text" : "password"}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Min. 8 chars (A-Z, 0-9)"
+                        className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[0.7rem] font-semibold text-[var(--text-secondary)] mb-1">
+                        Confirm New Password
+                      </label>
+                      <input
+                        type={showPassText ? "text" : "password"}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Repeat new password"
+                        className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowPassText((v) => !v)}
+                      className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      {showPassText ? (
+                        <>
+                          <EyeOff className="w-3.5 h-3.5" />
+                          <span>Hide passwords</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Show passwords</span>
+                        </>
+                      )}
+                    </button>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowPasswordDrawer(false)}
+                        className="px-3 py-1.5 rounded-lg border border-[var(--border-surface)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isUpdatingPass}
+                        className="px-3.5 py-1.5 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        {isUpdatingPass ? "Updating..." : "Update Password"}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
             </div>
-          </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="email-input"
-              className="text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              Email Address
-            </label>
-            <div className="relative flex items-center">
-              <Mail className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3.5 pointer-events-none" />
-              <input
-                id="email-input"
-                type="email"
-                value={settings.email}
-                readOnly
-                className="w-full h-10 bg-[var(--bg-supporting)] border border-[var(--border-surface)] rounded-xl pl-9 pr-3 text-xs font-medium text-[var(--text-secondary)] outline-none cursor-default"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Connected Accounts List: Local & Google */}
-        <div className="pt-4 border-t border-[var(--border-surface)] flex flex-col gap-3">
-          <p className="text-xs font-bold text-[var(--text-primary)]">
-            Connected Login Methods
-          </p>
-
-          {/* 1. Local Account Row */}
-          <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 overflow-hidden transition-all">
-            <div className="p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3">
+            {/* 2. Google Account Row */}
+            <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
-                  <Lock className="w-4 h-4 text-[var(--icon-important)]" />
+                  <Globe className="w-4 h-4 text-[var(--icon-important)]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-[var(--text-primary)]">
-                      Local Account (Email &amp; Password)
+                      Google Account (OAuth)
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-surface)] text-[0.62rem] font-semibold text-[var(--text-primary)]">
-                      <Check className="w-2.5 h-2.5" />
-                      Connected
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[0.62rem] font-semibold ${
+                        settings.googleConnected
+                          ? "bg-[var(--surface)] border-[var(--border-surface)] text-[var(--text-primary)]"
+                          : "border-[var(--border-surface)] text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {settings.googleConnected ? (
+                        <>
+                          <Check className="w-2.5 h-2.5" />
+                          Connected
+                        </>
+                      ) : (
+                        "Not Connected"
+                      )}
                     </span>
                   </div>
                   <p className="text-[0.7rem] text-[var(--text-muted)] mt-0.5">
-                    Sign in directly using {settings.email} and your password
+                    {settings.googleConnected
+                      ? `Linked to ${settings.email} · Works alongside Local password`
+                      : "Connect your Google account for 1-click sign-in"}
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  setShowPasswordDrawer((prev) => !prev);
-                  setPasswordStatus(null);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-primary)] transition cursor-pointer"
+                onClick={handleToggleGoogleLink}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                  settings.googleConnected
+                    ? "border-[var(--border-input)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    : "border-[var(--action-primary)] bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)]"
+                }`}
               >
-                <Key className="w-3.5 h-3.5" />
-                <span>Change Password</span>
-                {showPasswordDrawer ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
+                {settings.googleConnected ? "Disconnect" : "Connect Google"}
               </button>
             </div>
+          </div>
+        </div>
 
-            {showPasswordDrawer && (
-              <form
-                onSubmit={handlePasswordSubmit}
-                className="px-4 pb-4 pt-3 border-t border-[var(--border-surface)] bg-[var(--surface)] flex flex-col gap-3.5 animate-in fade-in duration-150"
+        {/* Bagian B: Timezone & Regional (Masih di dalam grup kartu yang sama) */}
+        <div className="p-5 sm:p-6 border-t border-[var(--border-surface)] flex flex-col gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4 text-[var(--icon-important)]" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                Timezone &amp; Regional
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Used for schedule reminders, daily nutrition resets, and weekly
+                finance cycles
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="timezone-select"
+                className="text-xs font-semibold text-[var(--text-secondary)]"
               >
-                {passwordStatus && (
-                  <div className="rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] flex items-center gap-2">
-                    {passwordStatus.type === "success" ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                    )}
-                    <span>{passwordStatus.text}</span>
-                  </div>
-                )}
+                Primary Timezone
+              </label>
+              <div className="relative">
+                <select
+                  id="timezone-select"
+                  value={settings.timezone}
+                  onChange={(e) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      timezone: e.target.value,
+                    }))
+                  }
+                  className="w-full h-10 appearance-none bg-transparent border border-[var(--border-input)] rounded-xl pl-3.5 pr-8 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] cursor-pointer"
+                >
+                  <option value="Asia/Jakarta">
+                    Asia/Jakarta (WIB · GMT+7)
+                  </option>
+                  <option value="Asia/Makassar">
+                    Asia/Makassar (WITA · GMT+8)
+                  </option>
+                  <option value="Asia/Jayapura">
+                    Asia/Jayapura (WIT · GMT+9)
+                  </option>
+                  <option value="Asia/Singapore">
+                    Asia/Singapore (SGT · GMT+8)
+                  </option>
+                  <option value="UTC">UTC (GMT+0)</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[0.7rem] font-semibold text-[var(--text-secondary)] mb-1">
-                      Current Password
-                    </label>
-                    <input
-                      type={showPassText ? "text" : "password"}
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder="Current password"
-                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[0.7rem] font-semibold text-[var(--text-secondary)] mb-1">
-                      New Password
-                    </label>
-                    <input
-                      type={showPassText ? "text" : "password"}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Min. 8 chars (A-Z, 0-9)"
-                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[0.7rem] font-semibold text-[var(--text-secondary)] mb-1">
-                      Confirm New Password
-                    </label>
-                    <input
-                      type={showPassText ? "text" : "password"}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat new password"
-                      className="w-full h-9 bg-transparent border border-[var(--border-input)] rounded-lg px-3 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] [&::-ms-reveal]:hidden"
-                    />
-                  </div>
-                </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                Time Format
+              </label>
+              <div className="grid grid-cols-2 gap-2 h-10 p-1 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings((prev) => ({ ...prev, timeFormat: "24h" }))
+                  }
+                  className={`rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    settings.timeFormat === "24h"
+                      ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-2xs"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  24-Hour (13:00)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings((prev) => ({ ...prev, timeFormat: "12h" }))
+                  }
+                  className={`rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    settings.timeFormat === "12h"
+                      ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-2xs"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  12-Hour (1:00 PM)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
 
-                <div className="flex items-center justify-between pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowPassText((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    {showPassText ? (
-                      <>
-                        <EyeOff className="w-3.5 h-3.5" />
-                        <span>Hide passwords</span>
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Show passwords</span>
-                      </>
-                    )}
-                  </button>
+        {/* Bagian C: Action Bar Save Changes khusus milik Profile & Timezone */}
+        <div className="px-5 sm:px-6 py-3.5 bg-[var(--bg-supporting)]/60 border-t border-[var(--border-surface)] flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-[var(--text-secondary)]">
+            {hasUnsavedProfileOrTimezone
+              ? "You have unsaved changes in your Profile or Timezone settings."
+              : "Profile, Display Name, and Timezone settings are up to date."}
+          </p>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowPasswordDrawer(false)}
-                      className="px-3 py-1.5 rounded-lg border border-[var(--border-surface)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isUpdatingPass}
-                      className="px-3.5 py-1.5 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold cursor-pointer disabled:opacity-60"
-                    >
-                      {isUpdatingPass ? "Updating..." : "Update Password"}
-                    </button>
-                  </div>
-                </div>
-              </form>
+          <button
+            type="button"
+            disabled={isSavingProfile}
+            onClick={handleSaveProfileAndRegional}
+            className="inline-flex items-center gap-2 bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] px-4 py-2 rounded-xl text-xs font-bold shadow-2xs active:translate-y-px transition cursor-pointer disabled:opacity-60"
+          >
+            {isSavingProfile ? (
+              <Loader mode="inline" size="xs" label="Saving..." />
+            ) : (
+              <>
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Profile &amp; Timezone</span>
+              </>
             )}
-          </div>
-
-          {/* 2. Google Account Row */}
-          <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
-                <Globe className="w-4 h-4 text-[var(--icon-important)]" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-[var(--text-primary)]">
-                    Google Account (OAuth)
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[0.62rem] font-semibold ${
-                      settings.googleConnected
-                        ? "bg-[var(--surface)] border-[var(--border-surface)] text-[var(--text-primary)]"
-                        : "border-[var(--border-surface)] text-[var(--text-muted)]"
-                    }`}
-                  >
-                    {settings.googleConnected ? (
-                      <>
-                        <Check className="w-2.5 h-2.5" />
-                        Connected
-                      </>
-                    ) : (
-                      "Not Connected"
-                    )}
-                  </span>
-                </div>
-                <p className="text-[0.7rem] text-[var(--text-muted)] mt-0.5">
-                  {settings.googleConnected
-                    ? `Linked to ${settings.email} · Works alongside Local password`
-                    : "Connect your Google account for 1-click sign-in"}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleToggleGoogleLink}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                settings.googleConnected
-                  ? "border-[var(--border-input)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  : "border-[var(--action-primary)] bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)]"
-              }`}
-            >
-              {settings.googleConnected ? "Disconnect" : "Connect Google"}
-            </button>
-          </div>
+          </button>
         </div>
       </section>
 
       {/* =====================================================================
-          SECTION 2: TIMEZONE & REGIONAL
-         ===================================================================== */}
-      <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col gap-4 transition-colors">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
-            <Clock className="w-4 h-4 text-[var(--icon-important)]" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-[var(--text-primary)]">
-              Timezone &amp; Regional
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Used for schedule reminders, daily nutrition resets, and weekly
-              finance cycles
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="timezone-select"
-              className="text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              Primary Timezone
-            </label>
-            <div className="relative">
-              <select
-                id="timezone-select"
-                value={settings.timezone}
-                onChange={(e) =>
-                  setSettings((prev) => ({ ...prev, timezone: e.target.value }))
-                }
-                className="w-full h-10 appearance-none bg-transparent border border-[var(--border-input)] rounded-xl pl-3.5 pr-8 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] cursor-pointer"
-              >
-                <option value="Asia/Jakarta">
-                  Asia/Jakarta (WIB · GMT+7)
-                </option>
-                <option value="Asia/Makassar">
-                  Asia/Makassar (WITA · GMT+8)
-                </option>
-                <option value="Asia/Jayapura">
-                  Asia/Jayapura (WIT · GMT+9)
-                </option>
-                <option value="Asia/Singapore">
-                  Asia/Singapore (SGT · GMT+8)
-                </option>
-                <option value="UTC">UTC (GMT+0)</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-[var(--text-secondary)]">
-              Time Format
-            </label>
-            <div className="grid grid-cols-2 gap-2 h-10 p-1 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)]">
-              <button
-                type="button"
-                onClick={() =>
-                  setSettings((prev) => ({ ...prev, timeFormat: "24h" }))
-                }
-                className={`rounded-lg text-xs font-semibold transition cursor-pointer ${
-                  settings.timeFormat === "24h"
-                    ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-2xs"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                24-Hour (13:00)
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setSettings((prev) => ({ ...prev, timeFormat: "12h" }))
-                }
-                className={`rounded-lg text-xs font-semibold transition cursor-pointer ${
-                  settings.timeFormat === "12h"
-                    ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-2xs"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                12-Hour (1:00 PM)
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =====================================================================
-          SECTION 3: AI ASSISTANT & MULTI-API KEY ENGINE
+          SECTION 2: AI ASSISTANT & MULTI-API KEY ENGINE (Instant Auto-Save)
          ===================================================================== */}
       <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs flex flex-col gap-5 transition-colors">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -973,35 +1067,40 @@ export default function SettingsPage() {
               <Bot className="w-4 h-4 text-[var(--icon-important)]" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                AI Assistant &amp; Multi-API Key Engine
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                  AI Assistant &amp; Multi-API Key Engine
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[0.6rem] font-semibold text-[var(--text-secondary)]">
+                  Auto-Saved Instantly
+                </span>
+              </div>
               <p className="text-xs text-[var(--text-secondary)]">
-                Uses PELITA Built-in AI by default. Add one or more external API
-                keys with automatic provider &amp; model detection.
+                Changes to AI models and API keys apply immediately without
+                clicking Save.
               </p>
             </div>
           </div>
 
           <span className="px-2.5 py-1 rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[0.68rem] font-semibold text-[var(--text-primary)]">
-            Active Engine: <strong>{activeAiSummaryLabel}</strong>
+            Active: <strong>{activeAiSummaryLabel}</strong>
           </span>
         </div>
 
         {/* 1. DEFAULT CARD: PELITA BUILT-IN AI */}
         <div
-          onClick={() => handleSelectActiveAiSource("builtin")}
+          onClick={() => handleSelectSingleAiSource("builtin")}
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
-              handleSelectActiveAiSource("builtin");
+              handleSelectSingleAiSource("builtin");
             }
           }}
           className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-4 transition cursor-pointer select-none ${
-            settings.aiMode === "builtin"
-              ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/75 ring-1 ring-[var(--text-primary)] shadow-2xs"
+            isBuiltInCardActive
+              ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/85 ring-2 ring-[var(--text-primary)] shadow-md"
               : "border-[var(--border-surface)] bg-[var(--bg-supporting)]/30 hover:bg-[var(--bg-supporting)]/60"
           }`}
         >
@@ -1017,26 +1116,35 @@ export default function SettingsPage() {
                 <span className="px-2 py-0.5 rounded-full text-[0.6rem] font-bold bg-[var(--action-primary)] text-[var(--action-primary-text)]">
                   Default
                 </span>
-                <span className="px-2 py-0.5 rounded-md border border-[var(--border-surface)] bg-[var(--surface)] text-[0.6rem] font-medium text-[var(--text-muted)]">
-                  Local Ollama Ready
+                <span className="px-2 py-0.5 rounded-md border border-[var(--border-surface)] bg-[var(--surface)] text-[0.6rem] font-semibold text-[var(--text-secondary)]">
+                  Qwen3.8-27B · 12 GB
                 </span>
               </div>
               <p className="text-[0.72rem] text-[var(--text-secondary)] mt-1">
-                Selected automatically by default. Works out of the box without
-                requiring an external API key.
+                Pre-configured with the optimal local model for Nutrition,
+                Finance, and Schedule without requiring an external API key.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <span
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
-                settings.aiMode === "builtin"
-                  ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
+                isBuiltInCardActive
+                  ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)] font-bold shadow-xs"
                   : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
               }`}
             >
-              {settings.aiMode === "builtin" ? "Active Default" : "Use Default"}
+              {isAllEnginesActivePool ? (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Active</span>
+                </>
+              ) : isBuiltInCardActive ? (
+                "Active Default"
+              ) : (
+                "Use Default"
+              )}
             </span>
           </div>
         </div>
@@ -1050,7 +1158,7 @@ export default function SettingsPage() {
               </h3>
               <p className="text-[0.7rem] text-[var(--text-muted)]">
                 Paste your API key — the system automatically detects the
-                provider and loads available models
+                provider and loads PELITA-compatible models
               </p>
             </div>
           </div>
@@ -1064,16 +1172,19 @@ export default function SettingsPage() {
                 const isConnecting = item.status === "connecting";
                 const isLocked = isConnected || isConnecting;
                 const isKeyVisible = Boolean(visibleKeyIds[item.id]);
-                const isActiveExternal =
-                  settings.aiMode === "custom" &&
-                  settings.activeKeyId === item.id;
+
+                const isThisKeyActive =
+                  isConnected &&
+                  (isAllEnginesActivePool ||
+                    (settings.aiMode === "custom" &&
+                      settings.activeKeyId === item.id));
 
                 return (
                   <div
                     key={item.id}
                     className={`rounded-xl border p-4 flex flex-col gap-3.5 transition ${
-                      isActiveExternal
-                        ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/70 ring-1 ring-[var(--text-primary)]"
+                      isThisKeyActive
+                        ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/85 ring-2 ring-[var(--text-primary)] shadow-md"
                         : "border-[var(--border-surface)] bg-[var(--bg-supporting)]/35"
                     }`}
                   >
@@ -1102,23 +1213,29 @@ export default function SettingsPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              handleSelectActiveAiSource("custom", item.id)
+                              handleSelectSingleAiSource("custom", item.id)
                             }
-                            className={`px-2.5 py-1 rounded-lg text-[0.68rem] font-semibold border transition cursor-pointer ${
-                              isActiveExternal
-                                ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                            className={`px-2.5 py-1 rounded-lg text-[0.68rem] font-semibold border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                              isThisKeyActive
+                                ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)] font-bold shadow-xs"
                                 : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
                             }`}
                           >
-                            {isActiveExternal
-                              ? "Active in Chat"
-                              : "Use This Key"}
+                            {isAllEnginesActivePool ? (
+                              <>
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Active</span>
+                              </>
+                            ) : isThisKeyActive ? (
+                              "Active in Chat"
+                            ) : (
+                              "Use This Key"
+                            )}
                           </button>
                         )}
-
                         <button
                           type="button"
-                          onClick={() => handleRemoveExternalKey(item.id)}
+                          onClick={() => handleTrashClick(item)}
                           title="Remove API key"
                           className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)] transition cursor-pointer"
                         >
@@ -1181,7 +1298,7 @@ export default function SettingsPage() {
                               onClick={() => handleUnlockKeyForEdit(item.id)}
                               className="h-10 px-3.5 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] hover:bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 transition cursor-pointer"
                             >
-                              <Pencil className="w-3.5 h-3.5" />
+                              <Pencil className="w-3 h-3" />
                               <span>Edit</span>
                             </button>
                           </>
@@ -1217,15 +1334,16 @@ export default function SettingsPage() {
                       <div className="pt-2 border-t border-[var(--border-surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 animate-in fade-in duration-150">
                         <div>
                           <span className="text-xs font-semibold text-[var(--text-primary)] block">
-                            Available Models on This API Key (
+                            PELITA-Compatible Models (
                             {item.availableModels.length})
                           </span>
                           <span className="text-[0.68rem] text-[var(--text-muted)]">
-                            Automatically fetched from {item.providerName}
+                            Filtered for chat, scheduling, nutrition &amp;
+                            receipt OCR
                           </span>
                         </div>
 
-                        <div className="relative min-w-[240px]">
+                        <div className="relative min-w-[260px]">
                           <select
                             aria-label="Select AI Model"
                             value={item.selectedModel}
@@ -1264,9 +1382,15 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        {/* 3. AUTO-SWITCH OPTIMAL AI */}
+        {/* 3. AUTO-SWITCH OPTIMAL AI (DEFAULT: OFF) */}
         <div className="pt-4 border-t border-[var(--border-surface)]">
-          <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-4 flex flex-wrap items-center justify-between gap-4">
+          <div
+            className={`rounded-xl border p-4 flex flex-wrap items-center justify-between gap-4 transition ${
+              settings.autoSwitchOptimalAi
+                ? "border-[var(--text-primary)] bg-[var(--bg-supporting)]/85 ring-2 ring-[var(--text-primary)] shadow-md"
+                : "border-[var(--border-surface)] bg-[var(--bg-supporting)]/40"
+            }`}
+          >
             <div className="flex items-start gap-3 max-w-xl">
               <div className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border-surface)] flex items-center justify-center shrink-0 mt-0.5">
                 <Sparkles className="w-4 h-4 text-[var(--icon-important)]" />
@@ -1276,18 +1400,10 @@ export default function SettingsPage() {
                   <h3 className="text-xs font-bold text-[var(--text-primary)]">
                     Auto-Switch Optimal AI Model
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-surface)] text-[0.6rem] font-semibold text-[var(--text-secondary)]">
-                    {1 + connectedExternalKeys.length} AI{" "}
-                    {1 + connectedExternalKeys.length === 1
-                      ? "Source"
-                      : "Sources"}{" "}
-                    Available
-                  </span>
                 </div>
                 <p className="text-[0.72rem] text-[var(--text-secondary)] mt-1 leading-relaxed">
-                  Automatically selects the most optimal AI model across PELITA
-                  Built-in AI and your connected external API keys for each
-                  response, and seamlessly switches if a key runs out of tokens.
+                  Automatically switches between connected AI engines if one
+                  reaches its limit or goes offline.
                 </p>
               </div>
             </div>
@@ -1301,8 +1417,8 @@ export default function SettingsPage() {
                 persistSettingsToBackend(
                   { ...settings, autoSwitchOptimalAi: next },
                   next
-                    ? "Auto-Switch Optimal AI enabled across all available models."
-                    : "Auto-Switch Optimal AI disabled."
+                    ? "Auto-Switch enabled."
+                    : "Auto-Switch disabled: Using single selected AI engine."
                 );
               }}
               className={`px-4 py-2 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
@@ -1318,6 +1434,67 @@ export default function SettingsPage() {
           </div>
         </div>
       </section>
+
+      {/* =====================================================================
+          MODAL: KONFIRMASI HAPUS API KEY (Hanya muncul jika key sudah terisi)
+         ===================================================================== */}
+      {keyToDelete && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setKeyToDelete(null)}
+          className="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-in fade-in duration-150 select-none"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] p-6 shadow-2xl flex flex-col gap-4 animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex items-start justify-between">
+              <div className="w-10 h-10 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center">
+                <Trash2 className="w-4 h-4 text-[var(--icon-important)]" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setKeyToDelete(null)}
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <h3 className="text-base font-bold text-[var(--text-primary)]">
+                Delete API Key?
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
+                Are you sure you want to remove{" "}
+                <strong className="text-[var(--text-primary)]">
+                  {keyToDelete.providerName || "this API Key"}
+                </strong>
+                ? If this key was active, PELITA will revert to the Built-in AI
+                default.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setKeyToDelete(null)}
+                className="flex-1 h-9 rounded-xl border border-[var(--border-input)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteKey}
+                className="flex-1 h-9 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold transition cursor-pointer"
+              >
+                Delete Key
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // src/app/(app)/finance/page.tsx
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   Plus,
   Wallet,
@@ -609,6 +609,25 @@ export default function FinancePage() {
   const [walletFilter, setWalletFilter] = useState<string>("all");
 
   // Load data dari Backend API & preferensi hideDigits dari localStorage
+  // Fungsi fetch data Finance dengan dukungan silent realtime refresh
+  const fetchFinanceData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoadingData(true);
+    try {
+      const res = await fetch("/api/finance", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.wallets)) setWallets(data.wallets);
+        if (Array.isArray(data.transactions))
+          setTransactions(data.transactions);
+        if (data.budgetConfig) setBudgetConfig(data.budgetConfig);
+      }
+    } catch (err) {
+      console.error("Error fetching finance data:", err);
+    } finally {
+      if (!silent) setIsLoadingData(false);
+    }
+  }, []);
+
   useEffect(() => {
     try {
       const savedHide = localStorage.getItem(HIDE_BALANCE_STORAGE_KEY);
@@ -621,26 +640,34 @@ export default function FinancePage() {
       setStorageLoaded(true);
     }
 
-    async function fetchInitialFinanceData() {
-      setIsLoadingData(true);
-      try {
-        const res = await fetch("/api/finance", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.wallets)) setWallets(data.wallets);
-          if (Array.isArray(data.transactions))
-            setTransactions(data.transactions);
-          if (data.budgetConfig) setBudgetConfig(data.budgetConfig);
-        }
-      } catch (err) {
-        console.error("Error fetching finance data:", err);
-      } finally {
-        setIsLoadingData(false);
-      }
-    }
+    fetchFinanceData(false);
+  }, [fetchFinanceData]);
 
-    fetchInitialFinanceData();
-  }, []);
+  // REALTIME LISTENER: Langsung perbarui saldo wallet, grafik & tabel transaksi
+  useEffect(() => {
+    const handleRealtimeFinanceUpdate = () => {
+      fetchFinanceData(true);
+    };
+
+    window.addEventListener(
+      "pelita-finance-updated",
+      handleRealtimeFinanceUpdate
+    );
+    window.addEventListener("pelita-data-updated", handleRealtimeFinanceUpdate);
+    window.addEventListener("storage", handleRealtimeFinanceUpdate);
+
+    return () => {
+      window.removeEventListener(
+        "pelita-finance-updated",
+        handleRealtimeFinanceUpdate
+      );
+      window.removeEventListener(
+        "pelita-data-updated",
+        handleRealtimeFinanceUpdate
+      );
+      window.removeEventListener("storage", handleRealtimeFinanceUpdate);
+    };
+  }, [fetchFinanceData]);
 
   // Tutup modal / dropdown saat tekan Escape atau klik di luar
   useEffect(() => {

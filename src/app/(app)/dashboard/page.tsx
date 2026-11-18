@@ -351,9 +351,9 @@ export default function DashboardPage() {
   const dragStartXRef = useRef(0);
   const scrollStartLeftRef = useRef(0);
 
-  // Load preferensi dari localStorage & Fetch semua data dari API
-  const fetchDashboardData = useCallback(async () => {
-    setIsLoading(true);
+  // Load semua data dari API (silent = true agar tidak berkedip saat realtime refresh)
+  const fetchDashboardData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
       const [schedRes, finRes, nutRes] = await Promise.all([
         fetch("/api/schedule", { cache: "no-store" }).catch(() => null),
@@ -384,7 +384,7 @@ export default function DashboardPage() {
     } catch (err) {
       console.error("Failed to load dashboard data:", err);
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, []);
 
@@ -406,7 +406,7 @@ export default function DashboardPage() {
       setStorageLoaded(true);
     }
 
-    fetchDashboardData();
+    fetchDashboardData(false);
 
     const timer = setInterval(() => {
       setTodayIso(getTodayIsoString());
@@ -414,6 +414,62 @@ export default function DashboardPage() {
     }, 30000);
 
     return () => clearInterval(timer);
+  }, [fetchDashboardData]);
+
+  // REALTIME LISTENER: Perbarui semua seksi Dashboard secara instan saat AI mencatat data
+  useEffect(() => {
+    const handleRealtimeDashboardUpdate = () => {
+      setTodayIso(getTodayIsoString());
+      setNowTimeHm(getCurrentTimeHm());
+      fetchDashboardData(true);
+    };
+
+    const handleSettingsSync = (e: Event) => {
+      const customEvent = e as CustomEvent<{ displayName?: string }>;
+      if (customEvent.detail?.displayName) {
+        setDisplayName(String(customEvent.detail.displayName).trim());
+      }
+    };
+
+    window.addEventListener(
+      "pelita-data-updated",
+      handleRealtimeDashboardUpdate
+    );
+    window.addEventListener(
+      "pelita-nutrition-updated",
+      handleRealtimeDashboardUpdate
+    );
+    window.addEventListener(
+      "pelita-finance-updated",
+      handleRealtimeDashboardUpdate
+    );
+    window.addEventListener(
+      "pelita-schedule-updated",
+      handleRealtimeDashboardUpdate
+    );
+    window.addEventListener("pelita-settings-updated", handleSettingsSync);
+    window.addEventListener("storage", handleRealtimeDashboardUpdate);
+
+    return () => {
+      window.removeEventListener(
+        "pelita-data-updated",
+        handleRealtimeDashboardUpdate
+      );
+      window.removeEventListener(
+        "pelita-nutrition-updated",
+        handleRealtimeDashboardUpdate
+      );
+      window.removeEventListener(
+        "pelita-finance-updated",
+        handleRealtimeDashboardUpdate
+      );
+      window.removeEventListener(
+        "pelita-schedule-updated",
+        handleRealtimeDashboardUpdate
+      );
+      window.removeEventListener("pelita-settings-updated", handleSettingsSync);
+      window.removeEventListener("storage", handleRealtimeDashboardUpdate);
+    };
   }, [fetchDashboardData]);
 
   function toggleHideDigits() {

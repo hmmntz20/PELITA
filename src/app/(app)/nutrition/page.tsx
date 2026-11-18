@@ -375,7 +375,7 @@ export default function NutritionPage() {
   const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null);
 
   // State Penanggalan Tabel Nutrisi Harian (Default: Hari Ini)
-  const [todayIso] = useState<string>(() => getTodayIsoString());
+  const [todayIso, setTodayIso] = useState<string>(() => getTodayIsoString());
   const [selectedTableDate, setSelectedTableDate] = useState<string>(() =>
     getTodayIsoString()
   );
@@ -429,8 +429,8 @@ export default function NutritionPage() {
   const [isDeletingMeal, setIsDeletingMeal] = useState<boolean>(false);
 
   // Fetch data dari Backend API
-  const fetchNutritionData = useCallback(async () => {
-    setIsLoadingData(true);
+  const fetchNutritionData = useCallback(async (silent = false) => {
+    if (!silent) setIsLoadingData(true);
     try {
       const res = await fetch("/api/nutrition", { cache: "no-store" });
       if (res.ok) {
@@ -443,12 +443,43 @@ export default function NutritionPage() {
     } catch (err) {
       console.error("Failed to fetch nutrition data:", err);
     } finally {
-      setIsLoadingData(false);
+      if (!silent) setIsLoadingData(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchNutritionData();
+    fetchNutritionData(false);
+  }, [fetchNutritionData]);
+
+  useEffect(() => {
+    const handleRealtimeNutritionUpdate = () => {
+      const currentToday = getTodayIsoString();
+      setTodayIso(currentToday);
+      setSelectedTableDate(currentToday); // Pastikan tabel menampilkan hari ini
+      fetchNutritionData(true); // true = silent update tanpa kedip loading
+    };
+
+    window.addEventListener(
+      "pelita-nutrition-updated",
+      handleRealtimeNutritionUpdate
+    );
+    window.addEventListener(
+      "pelita-data-updated",
+      handleRealtimeNutritionUpdate
+    );
+    window.addEventListener("storage", handleRealtimeNutritionUpdate);
+
+    return () => {
+      window.removeEventListener(
+        "pelita-nutrition-updated",
+        handleRealtimeNutritionUpdate
+      );
+      window.removeEventListener(
+        "pelita-data-updated",
+        handleRealtimeNutritionUpdate
+      );
+      window.removeEventListener("storage", handleRealtimeNutritionUpdate);
+    };
   }, [fetchNutritionData]);
 
   // Tutup modal / dropdown saat tekan Escape atau klik di luar

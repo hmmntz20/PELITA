@@ -191,8 +191,8 @@ export default function SchedulePage() {
   }, []);
 
   // Ambil daftar agenda dari Backend API
-  const fetchAgendas = useCallback(async () => {
-    setIsLoadingData(true);
+  const fetchAgendas = useCallback(async (silent = false) => {
+    if (!silent) setIsLoadingData(true);
     try {
       const res = await fetch("/api/schedule", { cache: "no-store" });
       if (res.ok) {
@@ -204,12 +204,43 @@ export default function SchedulePage() {
     } catch (err) {
       console.error("Failed to fetch schedule agendas:", err);
     } finally {
-      setIsLoadingData(false);
+      if (!silent) setIsLoadingData(false);
     }
   }, []);
 
+  // REALTIME LISTENER: Langsung perbarui kalender & list agenda saat AI mencatat jadwal
   useEffect(() => {
-    fetchAgendas();
+    const handleRealtimeScheduleUpdate = () => {
+      setTodayIso(getTodayIsoString());
+      setNowTimeHm(getCurrentTimeHm());
+      fetchAgendas(true);
+    };
+
+    window.addEventListener(
+      "pelita-schedule-updated",
+      handleRealtimeScheduleUpdate
+    );
+    window.addEventListener(
+      "pelita-data-updated",
+      handleRealtimeScheduleUpdate
+    );
+    window.addEventListener("storage", handleRealtimeScheduleUpdate);
+
+    return () => {
+      window.removeEventListener(
+        "pelita-schedule-updated",
+        handleRealtimeScheduleUpdate
+      );
+      window.removeEventListener(
+        "pelita-data-updated",
+        handleRealtimeScheduleUpdate
+      );
+      window.removeEventListener("storage", handleRealtimeScheduleUpdate);
+    };
+  }, [fetchAgendas]);
+
+  useEffect(() => {
+    fetchAgendas(false);
   }, [fetchAgendas]);
 
   // Tutup popover pemilih bulan/tahun saat klik di luar

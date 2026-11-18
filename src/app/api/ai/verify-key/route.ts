@@ -15,14 +15,15 @@ export interface ModelOption {
 
 const FALLBACK_MODELS: Record<ProviderId, ModelOption[]> = {
   gemini: [
-    { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
-    { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite" },
-    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+    { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Recommended)" },
+    { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite (Fast & High Quota)" },
+    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro (Deep Reasoning)" },
+    { id: "gemini-2.0-flash", name: "Gemini 2.0 Flash" },
   ],
   openai: [
-    { id: "gpt-4o-mini", name: "GPT-4o Mini" },
-    { id: "gpt-4o", name: "GPT-4o" },
-    { id: "o3-mini", name: "o3 Mini" },
+    { id: "gpt-4o-mini", name: "GPT-4o Mini (Recommended)" },
+    { id: "gpt-4o", name: "GPT-4o (Multimodal Vision)" },
+    { id: "o3-mini", name: "o3 Mini (Reasoning)" },
   ],
   anthropic: [
     { id: "claude-3-7-sonnet-latest", name: "Claude 3.7 Sonnet" },
@@ -31,12 +32,108 @@ const FALLBACK_MODELS: Record<ProviderId, ModelOption[]> = {
   groq: [
     { id: "llama-3.3-70b-versatile", name: "Llama 3.3 70B Versatile" },
     { id: "llama-3.2-11b-vision-preview", name: "Llama 3.2 11B Vision" },
+    { id: "mixtral-8x7b-32768", name: "Mixtral 8x7B" },
   ],
   openrouter: [
     { id: "deepseek/deepseek-chat:free", name: "DeepSeek V3 (Free)" },
     { id: "google/gemini-2.5-flash-preview", name: "Gemini 2.5 Flash" },
+    { id: "meta-llama/llama-3.3-70b-instruct:free", name: "Llama 3.3 70B (Free)" },
   ],
 };
+
+// Daftar model inti Gemini yang diizinkan tampil untuk PELITA (Chat, JSON & Vision/OCR)
+const ALLOWED_GEMINI_MODEL_IDS = new Set([
+  "gemini-2.5-pro",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-flash-preview-04-17",
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-lite",
+  "gemini-1.5-pro",
+  "gemini-1.5-flash",
+]);
+
+// Kata kunci model yang TIDAK relevan untuk asisten teks/OCR PELITA (misal banana, image gen, audio, embedding)
+const EXCLUDED_MODEL_KEYWORDS = [
+  "banana",
+  "imagen",
+  "image",
+  "veo",
+  "video",
+  "audio",
+  "tts",
+  "whisper",
+  "speech",
+  "transcribe",
+  "embedding",
+  "embed",
+  "aqa",
+  "learnlm",
+  "gemma",
+  "robotics",
+  "computer-use",
+  "moderation",
+  "realtime",
+  "search",
+  "dall-e",
+  "babbage",
+  "davinci",
+  "guard",
+  "vision-free",
+];
+
+/**
+ * Menyaring apakah suatu model layak digunakan untuk aplikasi PELITA
+ */
+function isModelSuitableForPelita(
+  provider: ProviderId,
+  modelId: string,
+  displayName = ""
+): boolean {
+  const idLower = modelId.toLowerCase();
+  const nameLower = displayName.toLowerCase();
+
+  // Tolak semua model yang mengandung kata kunci gambar/banana/audio/embedding/eksperimental
+  for (const blocked of EXCLUDED_MODEL_KEYWORDS) {
+    if (idLower.includes(blocked) || nameLower.includes(blocked)) {
+      return false;
+    }
+  }
+
+  if (provider === "gemini") {
+    // Hanya izinkan model utama Gemini yang bersih (tanpa duplikat versi -001, -002, -8b, atau -exp)
+    if (ALLOWED_GEMINI_MODEL_IDS.has(idLower)) {
+      return true;
+    }
+    const isCleanMainGemini =
+      /^gemini-(1\.5|2\.0|2\.5|3\.0)-(pro|flash|flash-lite)$/.test(idLower);
+    return isCleanMainGemini;
+  }
+
+  if (provider === "openai") {
+    // Hanya tampilkan keluarga utama GPT-4o, GPT-4.1, o1, dan o3-mini tanpa snapshot tanggal (contoh: -2024-08-06)
+    return /^(gpt-4o|gpt-4o-mini|gpt-4\.1|gpt-4\.1-mini|o1|o3-mini)$/.test(
+      idLower
+    );
+  }
+
+  if (provider === "groq") {
+    return /^(llama-3\.3-70b-versatile|llama-3\.1-8b-instant|llama-3\.2-11b-vision-preview|llama-3\.2-90b-vision-preview|mixtral-8x7b-32768|qwen-2\.5-32b)$/.test(
+      idLower
+    );
+  }
+
+  if (provider === "anthropic") {
+    return (
+      idLower.startsWith("claude-3-5-") ||
+      idLower.startsWith("claude-3-7-") ||
+      idLower.startsWith("claude-sonnet-4") ||
+      idLower.startsWith("claude-opus-4")
+    );
+  }
+
+  return true;
+}
 
 export function cleanApiKey(raw: string): string {
   return raw.replace(/\s+/g, "").replace(/^["']|["']$/g, "");
@@ -65,7 +162,6 @@ export function detectProviderFromApiKey(
     return { provider: "openai", providerName: "OpenAI" };
   }
 
-  // Default fallback ke Google Gemini jika user memasukkan key format Google lainnya
   return { provider: "gemini", providerName: "Google Gemini" };
 }
 
@@ -107,6 +203,8 @@ export async function POST(req: NextRequest) {
 
         const data = await res.json();
         if (Array.isArray(data.models)) {
+          const seenIds = new Set<string>();
+
           discoveredModels = data.models
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .filter((m: any) =>
@@ -117,12 +215,26 @@ export async function POST(req: NextRequest) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             .map((m: any) => {
               const cleanId = String(m.name || "").replace(/^models\//, "");
+              const rawDisplayName = String(m.displayName || cleanId);
               return {
                 id: cleanId,
-                name: String(m.displayName || cleanId),
+                name: rawDisplayName,
               };
             })
-            .filter((m: ModelOption) => m.id.startsWith("gemini"));
+            .filter((m: ModelOption) => {
+              if (seenIds.has(m.id)) return false;
+              const suitable = isModelSuitableForPelita(
+                "gemini",
+                m.id,
+                m.name
+              );
+              if (suitable) seenIds.add(m.id);
+              return suitable;
+            })
+            // Urutkan agar seri Gemini 2.5 berada paling atas
+            .sort((a: ModelOption, b: ModelOption) =>
+              b.id.localeCompare(a.id)
+            );
         }
       } else if (provider === "openai" || provider === "groq") {
         const baseUrl =
@@ -149,9 +261,7 @@ export async function POST(req: NextRequest) {
               name: String(m.id),
             }))
             .filter((m: ModelOption) =>
-              provider === "openai"
-                ? /^(gpt-|o1|o3|chatgpt)/.test(m.id)
-                : true
+              isModelSuitableForPelita(provider, m.id, m.name)
             );
         }
       } else if (provider === "openrouter") {
@@ -163,12 +273,15 @@ export async function POST(req: NextRequest) {
           const data = await res.json();
           if (Array.isArray(data.data)) {
             discoveredModels = data.data
-              .slice(0, 25)
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               .map((m: any) => ({
                 id: String(m.id),
                 name: String(m.name || m.id),
-              }));
+              }))
+              .filter((m: ModelOption) =>
+                isModelSuitableForPelita("openrouter", m.id, m.name)
+              )
+              .slice(0, 12);
           }
         }
       } else if (provider === "anthropic") {
@@ -187,14 +300,17 @@ export async function POST(req: NextRequest) {
               .map((m: any) => ({
                 id: String(m.id),
                 name: String(m.display_name || m.id),
-              }));
+              }))
+              .filter((m: ModelOption) =>
+                isModelSuitableForPelita("anthropic", m.id, m.name)
+              );
           }
         }
       }
 
       clearTimeout(timeout);
     } catch {
-      // Fallback ke daftar model standar jika koneksi keluar terhalang jaringan lokal
+      // Gunakan fallback kurasi jika koneksi ke luar terhambat
     }
 
     if (discoveredModels.length === 0) {

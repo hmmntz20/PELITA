@@ -60,13 +60,12 @@ export async function ensureUserSettingsTable() {
       active_provider TEXT NOT NULL DEFAULT 'gemini',
       active_model TEXT NOT NULL DEFAULT 'gemini-2.5-flash',
       api_key TEXT NOT NULL DEFAULT '',
-      auto_switch_on_token_out BOOLEAN NOT NULL DEFAULT TRUE,
+      auto_switch_on_token_out BOOLEAN NOT NULL DEFAULT FALSE,
       fallback_model_name TEXT NOT NULL DEFAULT 'PELITA Built-in AI',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
 
-  // Pastikan kolom baru tersedia jika tabel sudah pernah dibuat sebelumnya
   await prisma.$executeRawUnsafe(`
     ALTER TABLE pelita_user_settings
     ADD COLUMN IF NOT EXISTS active_key_id TEXT,
@@ -108,8 +107,8 @@ export async function getOrCreateUserSettings(
 
   await prisma.$executeRawUnsafe(
     `INSERT INTO pelita_user_settings (
-      email, display_name, timezone, local_connected, google_connected, google_email
-    ) VALUES ($1, $2, $3, $4, $5, $6)
+      email, display_name, timezone, local_connected, google_connected, google_email, auto_switch_on_token_out
+    ) VALUES ($1, $2, $3, $4, $5, $6, FALSE)
     ON CONFLICT (email) DO UPDATE SET
       local_connected = $4;`,
     resolvedEmail,
@@ -161,7 +160,7 @@ export async function getOrCreateUserSettings(
     ) as ProviderId,
     activeModel: String(r?.active_model || "gemini-2.5-flash"),
     apiKey: String(r?.api_key || ""),
-    autoSwitchOptimalAi: Boolean(r?.auto_switch_on_token_out ?? true),
+    autoSwitchOptimalAi: Boolean(r?.auto_switch_on_token_out ?? false),
     fallbackModelName: String(
       r?.fallback_model_name || "PELITA Built-in AI"
     ),
