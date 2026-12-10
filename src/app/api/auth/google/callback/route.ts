@@ -11,11 +11,17 @@ import { setGoogleConnectionByEmail } from "@/lib/settings-auth-store";
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
+  const state = searchParams.get("state");
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
   if (!code) {
     return NextResponse.redirect(
-      new URL("/sign-in?error=Google+Sign-In+was+cancelled", request.url)
+      new URL(
+        state === "settings"
+          ? "/settings?error=Google+sync+was+cancelled"
+          : "/sign-in?error=Google+Sign-In+was+cancelled",
+        request.url
+      )
     );
   }
 
@@ -52,6 +58,7 @@ export async function GET(request: Request) {
     const profile = await profileRes.json();
     const email = (profile.email as string | undefined)?.toLowerCase();
     const displayName = (profile.name as string | undefined) || "Google User";
+    const pictureUrl = (profile.picture as string | undefined) || "";
 
     if (!email) {
       return NextResponse.redirect(
@@ -65,16 +72,14 @@ export async function GET(request: Request) {
     let user = await prisma.users.findUnique({ where: { email } });
 
     if (user) {
-      // Jika akun sudah ada (misalnya akun LOCAL dengan email yang sama),
-      // verifikasi emailnya dan tautkan Google tanpa menghapus password_hash Local
-      if (!user.email_verified) {
-        user = await prisma.users.update({
-          where: { id: user.id },
-          data: { email_verified: true },
-        });
-      }
+      user = await prisma.users.update({
+        where: { id: user.id },
+        data: {
+          email_verified: true,
+          username: displayName.slice(0, 50),
+        },
+      });
     } else {
-      // Jika belum ada akun dengan email tersebut, buat akun baru
       const newUserId = crypto.randomUUID();
       user = await prisma.users.create({
         data: {
@@ -94,11 +99,17 @@ export async function GET(request: Request) {
       await initializeDefaultUserResources(newUserId);
     }
 
-    // Tandai bahwa Google OAuth telah terhubung untuk email ini
-    await setGoogleConnectionByEmail(email, true);
+    // Simpan status koneksi, nama profil, dan URL foto profil dari Google
+    await setGoogleConnectionByEmail(email, true, {
+      displayName,
+      avatarUrl: pictureUrl,
+    });
 
     await createUserSession(user.id);
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+
+    const redirectPath =
+      state === "settings" ? "/settings?googleSynced=1" : "/dashboard";
+    return NextResponse.redirect(new URL(redirectPath, request.url));
   } catch (error) {
     console.error("[GET /api/auth/google/callback] Error:", error);
     return NextResponse.redirect(

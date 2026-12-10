@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1524.167583333333 2225.452" width="1524.167583333333" height="2225.452" style="--bg:#18181B;--fg:#FAFAFA;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="lane_user" data-label="Pengguna">
+  <rect x="151.51933333333318" y="1691.5020000000002" width="722.5214999999998" height="443.94999999999993" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="151.51933333333318" y="1691.5020000000002" width="722.5214999999998" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="163.51933333333318" y="1705.5020000000002" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Pengguna</text>
+</g>
+<g class="subgraph" data-id="lane_ui" data-label="UI/PWA Client">
+  <rect x="48" y="1534.602" width="1266.3659999999998" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="48" y="1534.602" width="1266.3659999999998" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="60" y="1548.602" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">UI/PWA Client</text>
+</g>
+<g class="subgraph" data-id="lane_be" data-label="Backend AI Orchestrator">
+  <rect x="486.67624999999964" y="102" width="712.0089999999999" height="1215.702" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="486.67624999999964" y="102" width="712.0089999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="498.67624999999964" y="116" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Backend AI Orchestrator</text>
+</g>
+<g class="subgraph" data-id="lane_ai" data-label="Layanan AI Lokal/Eksternal">
+  <rect x="1058.7785833333328" y="1377.702" width="355.53" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="1058.7785833333328" y="1377.702" width="355.53" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1070.7785833333328" y="1391.702" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Layanan AI Lokal/Eksternal</text>
+</g>
+<polyline class="edge" data-from="kirim_input" data-to="praproses" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="291.1228333333332,2034.5520000000001 291.1228333333331,2177.452 1470.5265833333328,2177.452 1470.5265833333328,84 1059.0817499999996,84 1059.0817499999996,257.9665" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="praproses" data-to="klasifikasi_ekstrak" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1059.0817499999996,294.8665 1059.0817499999996,1359.702 1236.543583333333,1359.702 1236.543583333333,1421.702" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="klasifikasi_ekstrak" data-to="cek_relevan" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1236.5435833333327,1458.602 1236.5435833333327,1516.602 1458.5265833333328,1516.602 1458.5265833333328,48 633.0927499999996,48 633.0927499999996,146" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_relevan" data-to="tampil_out_of_scope" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="589.620583333333,363.3608333333334 589.620583333333,1448.3020000000001 489.1795833333332,1448.3020000000001 489.1795833333332,1516.602 482.81749999999994,1516.602 482.81749999999994,1578.602" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_out_of_scope" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="482.8174999999999,1615.5020000000002 482.8174999999998,1673.5020000000002 621.8908333333329,1673.5020000000002 621.8908333333331,2046.5520000000001 760.6574999999998,2046.5520000000001 760.6574999999998,2082.552" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_lengkap" data-to="tampil_kartu_klarif" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Belum" points="687.0649166666664,726.2913333333335 687.0649166666664,778.923 576.620583333333,778.923 576.620583333333,1436.3020000000001 318.1030833333333,1436.3020000000001 318.1030833333333,1516.602 189.8265,1516.602 189.8265,1578.602" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_kartu_klarif" data-to="respon_kartu" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="189.82649999999995,1615.5020000000002 189.82649999999992,1673.5020000000002 480.5068333333331,1673.5020000000002 480.50683333333313,1824.1270000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="respon_kartu" data-to="cek_lengkap" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="480.50683333333313,1861.0270000000003 480.50683333333313,2165.452 1445.5265833333328,2165.452 1445.5265833333328,60 773.5092499999996,60 773.5092499999996,487.13300000000004 768.3282499999996,487.13300000000004 768.3282499999996,563.7646666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_aksi_hapus" data-to="tampil_konfirm_hapus" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="724.115083333333,1104.2888333333335 724.115083333333,1160.502 712.611583333333,1160.502 712.6115833333331,1516.602 802.8549999999998,1516.602 802.8549999999999,1578.602" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_konfirm_hapus" data-to="konfirm_hapus" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="802.8549999999998,1615.5020000000002 802.8549999999998,1673.5020000000002 739.965833333333,1673.5020000000002 739.965833333333,1735.5020000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="konfirm_hapus" data-to="val_simpan_domain" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="704.2741666666664,1913.9603333333334 704.2741666666664,1961.652 602.390833333333,1961.652 602.390833333333,2153.452 1424.308583333333,2153.452 1424.308583333333,72 924.4782499999997,72 924.4782499999995,1264.802" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_simpan_domain" data-to="tampil_noted" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="874.261583333333,1301.702 874.261583333333,1516.602 1047.778583333333,1516.602 1047.778583333333,1516.602 1141.0469999999998,1516.602 1141.0469999999998,1578.602" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_noted" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1141.0469999999998,1615.5020000000002 1141.0469999999998,1673.5020000000002 857.040833333333,1673.5020000000002 857.040833333333,2046.5520000000001 790.6574999999998,2046.5520000000001 790.6574999999998,2082.552" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="start" data-to="kirim_input" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="291.1228333333331,1949.652 291.1228333333332,1997.652" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="konfirm_hapus" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Batal" points="775.6574999999997,1913.9603333333334 775.6574999999998,2082.552" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_relevan" data-to="cek_lengkap" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="676.5649166666662,363.3608333333333 676.5649166666662,418.83299999999997 679.2244166666662,418.83299999999997 679.2244166666662,487.133 687.0649166666662,487.133 687.0649166666662,563.7646666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_lengkap" data-to="cek_aksi_hapus" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="768.3282499999996,726.2913333333333 768.3282499999996,883.223" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_aksi_hapus" data-to="val_simpan_domain" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="812.5414166666662,1104.2888333333333 812.5414166666662,1160.502 824.0449166666663,1160.502 824.0449166666663,1264.802" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="cek_relevan" data-to="tampil_out_of_scope" data-label="Tidak">
+  <rect x="466.6795833333332" y="1455.3020000000001" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="489.1665833333332" y="1470.4520000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="cek_lengkap" data-to="tampil_kartu_klarif" data-label="Belum">
+  <rect x="294.6030833333333" y="1455.3020000000001" width="46.162" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="317.6840833333333" y="1470.4520000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Belum</text>
+</g>
+<g class="edge-label" data-from="cek_aksi_hapus" data-to="tampil_konfirm_hapus" data-label="Ya">
+  <rect x="697.1115833333331" y="1455.3020000000001" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="712.4705833333331" y="1470.4520000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="konfirm_hapus" data-to="val_simpan_domain" data-label="Ya">
+  <rect x="1408.808583333333" y="2116.152" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1424.167583333333" y="2131.302" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="konfirm_hapus" data-to="end" data-label="Batal">
+  <rect x="754.6574999999998" y="2000.952" width="41.41" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="775.3624999999998" y="2016.102" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Batal</text>
+</g>
+<g class="edge-label" data-from="cek_relevan" data-to="cek_lengkap" data-label="Ya">
+  <rect x="663.7244166666662" y="449.83299999999997" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="679.0834166666663" y="464.98299999999995" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="cek_lengkap" data-to="cek_aksi_hapus" data-label="Ya">
+  <rect x="752.8282499999995" y="809.923" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="768.1872499999995" y="825.073" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="cek_aksi_hapus" data-to="val_simpan_domain" data-label="Tidak">
+  <rect x="801.5449166666664" y="1191.502" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="824.0319166666663" y="1206.652" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="node" data-id="start" data-label="●" data-shape="stadium">
+  <rect x="261.1228333333331" y="1912.7520000000002" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="291.1228333333331" y="1931.2020000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">●</text>
+</g>
+<g class="node" data-id="kirim_input" data-label="Kirim Pesan Teks, Suara, atau Foto" data-shape="rectangle">
+  <rect x="167.51933333333318" y="1997.652" width="247.20699999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="291.1228333333332" y="2016.102" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Kirim Pesan Teks, Suara, atau Foto</text>
+</g>
+<g class="node" data-id="respon_kartu" data-label="Lengkapi / Koreksi Pilihan pada Kartu" data-shape="rectangle">
+  <rect x="349.1228333333331" y="1824.1270000000002" width="262.7679999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="480.5068333333331" y="1842.5770000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Lengkapi / Koreksi Pilihan pada Kartu</text>
+</g>
+<g class="node" data-id="konfirm_hapus" data-label="Setuju Hapus Permanen?" data-shape="diamond">
+  <polygon points="739.965833333333,1735.5020000000002 847.040833333333,1842.5770000000002 739.965833333333,1949.6520000000003 632.8908333333329,1842.5770000000002" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="739.965833333333" y="1842.5770000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Setuju Hapus Permanen?</text>
+</g>
+<g class="node" data-id="end" data-label="◉" data-shape="stadium">
+  <rect x="745.6574999999998" y="2082.552" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="775.6574999999998" y="2101.002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">◉</text>
+</g>
+<g class="node" data-id="tampil_out_of_scope" data-label="Balas Penolakan Pesan di Luar Konteks" data-shape="rectangle">
+  <rect x="343.6529999999999" y="1578.602" width="278.32899999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="482.8174999999999" y="1597.0520000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Balas Penolakan Pesan di Luar Konteks</text>
+</g>
+<g class="node" data-id="tampil_kartu_klarif" data-label="Tampilkan Kartu Klarifikasi Interaktif" data-shape="rectangle">
+  <rect x="64" y="1578.602" width="251.6529999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="189.82649999999995" y="1597.0520000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Kartu Klarifikasi Interaktif</text>
+</g>
+<g class="node" data-id="tampil_konfirm_hapus" data-label="Tampilkan Kartu Konfirmasi Hapus Permanen" data-shape="rectangle">
+  <rect x="649.982" y="1578.602" width="305.7459999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="802.8549999999999" y="1597.0520000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Kartu Konfirmasi Hapus Permanen</text>
+</g>
+<g class="node" data-id="tampil_noted" data-label="Tampilkan Respons Noted - Saved &amp; Kartu Aksi" data-shape="rectangle">
+  <rect x="983.7279999999998" y="1578.602" width="314.638" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1141.0469999999998" y="1597.0520000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Respons Noted - Saved &amp; Kartu Aksi</text>
+</g>
+<g class="node" data-id="praproses" data-label="Pra-proses STT / OCR &amp; Cek Izin AI" data-shape="rectangle">
+  <rect x="935.4782499999997" y="257.9665" width="247.20699999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1059.0817499999996" y="276.4165" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pra-proses STT / OCR &amp; Cek Izin AI</text>
+</g>
+<g class="node" data-id="cek_relevan" data-label="Sesuai Konteks Domain PELITA?" data-shape="diamond">
+  <polygon points="633.0927499999996,146 763.5092499999996,276.4165 633.0927499999996,406.83299999999997 502.6762499999996,276.4165" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="633.0927499999996" y="276.4165" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Sesuai Konteks Domain PELITA?</text>
+</g>
+<g class="node" data-id="cek_lengkap" data-label="Data Entitas Lengkap &amp; Jelas?" data-shape="diamond">
+  <polygon points="727.6965833333329,523.133 849.5915833333329,645.028 727.6965833333329,766.923 605.8015833333329,645.028" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="727.6965833333329" y="645.028" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Data Entitas Lengkap &amp; Jelas?</text>
+</g>
+<g class="node" data-id="cek_aksi_hapus" data-label="Mengandung Aksi Penghapusan?" data-shape="diamond">
+  <polygon points="768.3282499999996,883.223 900.9677499999996,1015.8625 768.3282499999996,1148.502 635.6887499999996,1015.8625" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="768.3282499999996" y="1015.8625" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Mengandung Aksi Penghapusan?</text>
+</g>
+<g class="node" data-id="val_simpan_domain" data-label="Validasi Backend Zod &amp; Eksekusi ke Domain" data-shape="rectangle">
+  <rect x="723.6115833333329" y="1264.802" width="301.29999999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="874.2615833333329" y="1283.252" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Validasi Backend Zod &amp; Eksekusi ke Domain</text>
+</g>
+<g class="node" data-id="klasifikasi_ekstrak" data-label="Klasifikasi Intent &amp; Ekstrak Entitas Lintas-Domain" data-shape="rectangle">
+  <rect x="1074.7785833333328" y="1421.702" width="323.53" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1236.5435833333327" y="1440.152" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Klasifikasi Intent &amp; Ekstrak Entitas Lintas-Domain</text>
+</g>
+</svg>

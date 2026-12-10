@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1031.2779999999998 1656.2" width="1031.2779999999998" height="1656.2" style="--bg:#FFFFFF;--fg:#27272A;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="NextJS" data-label="Next.js 16 App Router">
+  <rect x="252.28" y="48" width="260.078" height="1560.2" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="252.28" y="48" width="260.078" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="264.28" y="62" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Next.js 16 App Router</text>
+<g class="subgraph" data-id="AuthDomain" data-label="Auth Domain">
+  <rect x="271.244" y="92" width="222.14999999999998" height="356.5" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="271.244" y="92" width="222.14999999999998" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="283.244" y="106" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Auth Domain</text>
+</g>
+<g class="subgraph" data-id="FinanceDomain" data-label="Finance Domain">
+  <rect x="272.3555" y="476.5" width="219.92699999999996" height="291.6" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="272.3555" y="476.5" width="219.92699999999996" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="284.3555" y="490.5" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Finance Domain</text>
+</g>
+<g class="subgraph" data-id="NutritionDomain" data-label="Nutrition Domain">
+  <rect x="268.28" y="796.1" width="228.07799999999997" height="226.70000000000002" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="268.28" y="796.1" width="228.07799999999997" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="280.28" y="810.1" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Nutrition Domain</text>
+</g>
+<g class="subgraph" data-id="ScheduleDomain" data-label="Schedule Domain">
+  <rect x="289.522" y="1430.4" width="196.21499999999997" height="161.8" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="289.522" y="1430.4" width="196.21499999999997" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="301.522" y="1444.4" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Schedule Domain</text>
+</g>
+<g class="subgraph" data-id="AiDomain" data-label="AI Domain">
+  <rect x="302.7365" y="1050.8000000000002" width="159.16500000000002" height="161.8" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="302.7365" y="1050.8000000000002" width="159.16500000000002" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="314.7365" y="1064.8000000000002" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">AI Domain</text>
+</g>
+<g class="subgraph" data-id="NotifDomain" data-label="Notification Domain">
+  <rect x="285.6935" y="1240.6000000000001" width="193.251" height="161.8" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="285.6935" y="1240.6000000000001" width="193.251" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="297.6935" y="1254.6000000000001" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Notification Domain</text>
+</g>
+</g>
+<g class="subgraph" data-id="Data" data-label="Data Layer">
+  <rect x="596.358" y="816.354761904762" width="386.91999999999996" height="166.25714285714287" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="596.358" y="816.354761904762" width="386.91999999999996" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="608.358" y="830.354761904762" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Data Layer</text>
+</g>
+<polyline class="edge" data-from="Client" data-to="AuthDomain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="186.28,871.5607142857144 222.28,871.5607142857144 222.28,270.25 271.244,270.25" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Client" data-to="FinanceDomain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="186.28,879.2464285714287 234.28,879.2464285714287 234.28,622.3 272.3555,622.3" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Client" data-to="NutritionDomain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="186.28,886.9321428571429 234.28,886.9321428571429 234.28,909.45 268.28,909.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Client" data-to="ScheduleDomain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="186.28,909.9892857142859 198.28,909.9892857142859 198.28,1511.3000000000002 289.522,1511.3000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Client" data-to="AiDomain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="186.28,894.6178571428572 222.28,894.6178571428572 222.28,1131.7 302.7365,1131.7" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Client" data-to="NotifDomain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="186.28,902.3035714285716 210.28,902.3035714285716 210.28,1321.5 285.6935,1321.5000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AuthDomain" data-to="PrismaORM" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="493.39399999999995,270.25 578.358,270.25 578.358,860.354761904762 648.358,860.354761904762 648.358,870.0833333333334 673.3107142857143,870.0833333333334" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="FinanceDomain" data-to="PrismaORM" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="492.2824999999999,622.3 566.358,622.3 566.358,870.354761904762 636.358,870.354761904762 636.358,875.354761904762 673.3107142857143,875.354761904762" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="NutritionDomain" data-to="PrismaORM" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="496.35799999999995,909.45 530.358,909.45 530.358,880.354761904762 624.358,880.354761904762 624.358,880.6261904761905 673.3107142857143,880.6261904761905" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ScheduleDomain" data-to="PrismaORM" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="485.73699999999997,1484.3333333333335 566.358,1484.3333333333335 566.358,910.354761904762 660.358,910.354761904762 660.358,896.4404761904761 673.3107142857143,896.4404761904761" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AiDomain" data-to="PrismaORM" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="461.90149999999994,1131.7 542.358,1131.7 542.358,890.354761904762 636.358,890.354761904762 636.358,885.8976190476191 673.3107142857143,885.8976190476191" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="NotifDomain" data-to="PrismaORM" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="478.94449999999995,1321.5000000000002 554.358,1321.5 554.358,900.354761904762 648.358,900.354761904762 648.358,891.1690476190477 673.3107142857143,891.1690476190477" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ScheduleDomain" data-to="PgBossQ" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="485.73699999999997,1538.2666666666669 578.358,1538.2666666666669 578.358,948.1619047619049 672.358,948.1619047619048" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="PrismaORM" data-to="PG" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="797.5117142857142,883.2619047619048 827.228,883.2619047619048 827.228,917.804761904762 851.228,917.804761904762" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="PgBossQ" data-to="PG" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="803.228,948.1619047619049 827.228,948.1619047619049 827.228,917.804761904762 851.228,917.804761904762" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="Client" data-label="Client
+(Browser / PWA)" data-shape="rectangle">
+  <rect x="48" y="863.8750000000001" width="138.28" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="117.14" y="890.7750000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="117.14" dy="-3.9000000000000012">Client</tspan><tspan x="117.14" dy="16.900000000000002">(Browser / PWA)</tspan></text>
+</g>
+<g class="node" data-id="SignIn" data-label="/api/auth/sign-in" data-shape="rectangle">
+  <rect x="306.69525" y="200.9" width="135.316" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="374.35325" y="219.35000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/auth/sign-in</text>
+</g>
+<g class="node" data-id="Register" data-label="/api/auth/register" data-shape="rectangle">
+  <rect x="306.69525" y="265.8" width="143.467" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="378.42875" y="284.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/auth/register</text>
+</g>
+<g class="node" data-id="VerifyEmail" data-label="/api/auth/verify-email" data-shape="rectangle">
+  <rect x="306.69525" y="136" width="163.474" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="388.43224999999995" y="154.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/auth/verify-email</text>
+</g>
+<g class="node" data-id="GoogleCB" data-label="/api/auth/google/callback" data-shape="rectangle">
+  <rect x="306.69525" y="330.70000000000005" width="190.14999999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="401.77025" y="349.15000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/auth/google/callback</text>
+</g>
+<g class="node" data-id="SignOut" data-label="/api/auth/sign-out" data-shape="rectangle">
+  <rect x="306.69525" y="395.6" width="142.726" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="378.05825" y="414.05" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/auth/sign-out</text>
+</g>
+<g class="node" data-id="Transactions" data-label="/api/finance/transactions" data-shape="rectangle">
+  <rect x="306.69525" y="585.4" width="187.92699999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="400.65874999999994" y="603.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/finance/transactions</text>
+</g>
+<g class="node" data-id="Wallets" data-label="/api/finance/wallets" data-shape="rectangle">
+  <rect x="306.69525" y="650.3" width="153.84099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="383.61575" y="668.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/finance/wallets</text>
+</g>
+<g class="node" data-id="Budgets" data-label="/api/finance/budgets" data-shape="rectangle">
+  <rect x="306.69525" y="520.5" width="161.251" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="387.32075" y="538.95" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/finance/budgets</text>
+</g>
+<g class="node" data-id="Categories" data-label="/api/finance/categories" data-shape="rectangle">
+  <rect x="306.69525" y="715.2" width="177.55299999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="395.47175" y="733.6500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/finance/categories</text>
+</g>
+<g class="node" data-id="MealLogs" data-label="/api/nutrition/meal-logs" data-shape="rectangle">
+  <rect x="306.69525" y="905" width="173.84799999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="393.61924999999997" y="923.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/nutrition/meal-logs</text>
+</g>
+<g class="node" data-id="NutritionProfile" data-label="/api/nutrition/profile" data-shape="rectangle">
+  <rect x="306.69525" y="969.9000000000001" width="155.323" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="384.35675" y="988.3500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/nutrition/profile</text>
+</g>
+<g class="node" data-id="CustomFoods" data-label="/api/nutrition/custom-foods" data-shape="rectangle">
+  <rect x="306.69525" y="840.1" width="196.07799999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="404.73425" y="858.5500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/nutrition/custom-foods</text>
+</g>
+<g class="node" data-id="ScheduleItems" data-label="/api/schedule/items" data-shape="rectangle">
+  <rect x="306.69525" y="1474.4" width="155.32299999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="384.35675" y="1492.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/schedule/items</text>
+</g>
+<g class="node" data-id="ScheduleExport" data-label="/api/schedule/export" data-shape="rectangle">
+  <rect x="306.69525" y="1539.3000000000002" width="164.21499999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="388.80274999999995" y="1557.7500000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/schedule/export</text>
+</g>
+<g class="node" data-id="AiChat" data-label="/api/ai/chat" data-shape="rectangle">
+  <rect x="306.69525" y="1094.8000000000002" width="106.417" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="359.90375" y="1113.2500000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/ai/chat</text>
+</g>
+<g class="node" data-id="AiSettings" data-label="/api/ai/settings" data-shape="rectangle">
+  <rect x="306.69525" y="1159.7000000000003" width="127.165" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="370.27774999999997" y="1178.1500000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/ai/settings</text>
+</g>
+<g class="node" data-id="PushSubs" data-label="/api/push/subscribe" data-shape="rectangle">
+  <rect x="306.69525" y="1284.6000000000001" width="161.251" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="387.32075" y="1303.0500000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/push/subscribe</text>
+</g>
+<g class="node" data-id="InAppNotifs" data-label="/api/notifications" data-shape="rectangle">
+  <rect x="306.69525" y="1349.5000000000002" width="136.798" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="375.09425" y="1367.9500000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">/api/notifications</text>
+</g>
+<g class="node" data-id="PrismaORM" data-label="Prisma 7 ORM" data-shape="rectangle">
+  <rect x="673.3107142857142" y="864.8119047619048" width="124.20099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="735.4112142857142" y="883.2619047619048" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Prisma 7 ORM</text>
+</g>
+<g class="node" data-id="PG" data-label="PostgreSQL" data-shape="cylinder">
+  <rect x="851.228" y="899.354761904762" width="116.04999999999998" height="36.900000000000006" fill="var(--_node-fill)" stroke="none" />
+  <line x1="851.228" y1="899.354761904762" x2="851.228" y2="936.254761904762" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <line x1="967.2779999999999" y1="899.354761904762" x2="967.2779999999999" y2="936.254761904762" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <ellipse cx="909.2529999999999" cy="936.254761904762" rx="58.02499999999999" ry="7" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <ellipse cx="909.2529999999999" cy="899.354761904762" rx="58.02499999999999" ry="7" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="909.2529999999999" y="917.804761904762" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">PostgreSQL</text>
+</g>
+<g class="node" data-id="PgBossQ" data-label="pg-boss Queue" data-shape="rectangle">
+  <rect x="672.358" y="929.7119047619049" width="130.87" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="737.7929999999999" y="948.1619047619049" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">pg-boss Queue</text>
+</g>
+</svg>

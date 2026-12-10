@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1761.0984166666663 2004.7820000000002" width="1761.0984166666663" height="2004.7820000000002" style="--bg:#18181B;--fg:#FAFAFA;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="lane_user" data-label="Pengguna">
+  <rect x="278.3287499999999" y="1409.7980000000002" width="794.19525" height="492.98400000000004" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="278.3287499999999" y="1409.7980000000002" width="794.19525" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="290.3287499999999" y="1423.7980000000002" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Pengguna</text>
+</g>
+<g class="subgraph" data-id="lane_ui" data-label="UI/PWA Client">
+  <rect x="472.6188749999999" y="1252.8980000000001" width="888.1599999999999" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="472.6188749999999" y="1252.8980000000001" width="888.1599999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="484.6188749999999" y="1266.8980000000001" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">UI/PWA Client</text>
+</g>
+<g class="subgraph" data-id="lane_be" data-label="Backend Next.js &amp; Worker">
+  <rect x="314.01633333333325" y="102" width="1350.042083333333" height="889.6979999999999" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="314.01633333333325" y="102" width="1350.042083333333" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="326.01633333333325" y="116" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Backend Next.js &amp; Worker</text>
+</g>
+<g class="subgraph" data-id="lane_ext" data-label="SMTP / Google OAuth">
+  <rect x="58.039999999999964" y="1095.9979999999998" width="464.01199999999994" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="58.039999999999964" y="1095.9979999999998" width="464.01199999999994" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="70.03999999999996" y="1109.9979999999998" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">SMTP / Google OAuth</text>
+</g>
+<polyline class="edge" data-from="isi_daftar" data-to="val_daftar" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="388.2922499999999,1886.7820000000002 388.29225000000014,1956.7820000000002 1713.0584166666665,1956.7820000000002 1713.0584166666665,48 481.30766666666676,48 481.3076666666665,167.7360000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_daftar" data-to="tampil_err_auth" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="517.7403333333332,349.8993333333334 517.7403333333332,388.59599999999995 669.8224999999999,388.59599999999995 669.8224999999995,1198.8980000000001 902.3688749999995,1198.8980000000001 902.3688749999998,1296.8980000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_smtp" data-to="tampil_err_auth" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Gagal" points="580.9452499999999,745.9278333333333 580.9452499999999,834.4979999999999 614.5253333333333,834.4979999999999 614.525333333333,1166.5980000000002 564.2934999999998,1166.5980000000002 564.2934999999998,1222.8980000000001 789.2588749999996,1222.8980000000001 789.2588749999998,1296.8980000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="simpan_user" data-to="kirim_email" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="472.77083333333326,975.6979999999999 472.77083333333303,1077.9979999999998 403.93749999999955,1077.9979999999998 403.93749999999994,1139.9979999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="kirim_email" data-to="tampil_cek_email" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="403.93749999999994,1176.898 403.9374999999998,1234.8980000000001 596.6613749999999,1234.8980000000001 596.6613749999999,1296.8980000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_cek_email" data-to="klik_verif" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="596.6613749999999,1333.7980000000002 596.6613750000001,1391.7980000000002 752.375,1391.7980000000002 752.3749999999999,1453.7980000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="klik_verif" data-to="val_token" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="752.3749999999998,1490.6980000000003 752.375,1932.7820000000002 1687.0584166666665,1932.7820000000002 1687.0584166666665,72 1236.5069166666665,72 1236.5069166666663,167.736" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_token" data-to="tampil_err_auth" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="1206.3727499999995,318.4068333333333 1206.3727499999995,376.59599999999995 1073.3214999999998,376.59599999999995 1073.3214999999996,1166.5980000000002 1074.264708333333,1166.5980000000002 1074.264708333333,1234.8980000000001 958.9238749999996,1234.8980000000001 958.9238749999998,1296.8980000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="aktivasi_akun" data-to="redirect_app" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1318.5574999999997,670.1469999999999 1318.5574999999997,1136.298 1194.1288749999997,1136.298 1194.1288749999997,1296.8980000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_login" data-to="cek_metode" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="615.7047499999999,1886.7820000000002 615.7047500000001,1944.7820000000002 1700.0584166666665,1944.7820000000002 1700.0584166666665,60 695.2996666666668,60 695.2996666666664,167.736" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_metode" data-to="oauth_google" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Google Sign-In" points="669.7349999999999,295.5593333333335 669.7349999999999,376.59599999999995 330.01633333333325,376.59599999999995 330.016333333333,1009.6979999999999 232.06266666666625,1009.6979999999999 232.06266666666625,1077.9979999999998 173.9314999999997,1077.9979999999998 173.93149999999997,1139.9979999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="oauth_google" data-to="cek_verif_tabrakan" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="173.93149999999997,1176.898 173.93149999999991,1210.898 48.03999999999995,1210.898 48.03999999999995,84 835.5868333333332,84 835.5868333333331,537.8296666666668" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_verif_tabrakan" data-to="tampil_err_auth" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="835.5868333333331,765.5643333333331 835.5868333333331,834.4979999999999 656.8224999999999,834.4979999999999 656.8224999999996,1154.5980000000002 617.0579999999995,1154.5980000000002 617.0579999999995,1210.8980000000001 845.8138749999996,1210.8980000000001 845.8138749999998,1296.8980000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="buat_sesi" data-to="redirect_app" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1196.4394999999997,975.6979999999999 1196.4394999999997,1136.298 1194.1288749999997,1136.298 1194.1288749999997,1296.8980000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="buka_dual" data-to="proses_dual" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="909.9495,1886.7820000000002 909.9495000000002,1920.7820000000002 1674.0584166666665,1920.7820000000002 1674.0584166666665,84 1501.4839166666666,84 1501.4839166666663,236.84799999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="proses_dual" data-to="redirect_app" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1501.4839166666663,273.74799999999993 1501.4839166666663,1136.298 1194.1288749999997,1136.298 1194.1288749999997,1296.8980000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_err_auth" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="874.0913749999997,1333.7980000000002 874.0913749999997,1393.7980000000002 910.2665,1393.7980000000002 910.2665,1453.7980000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="redirect_app" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1194.1288749999997,1333.7980000000002 1194.1288749999997,1393.7980000000002 910.2665,1393.7980000000002 910.2665,1453.7980000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="start" data-to="pilih_aksi" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="594.4834999999998,1490.6980000000003 594.4834999999998,1538.6980000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_aksi" data-to="isi_daftar" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Registrasi Lokal" points="545.7624999999998,1684.8610000000003 545.7624999999998,1745.5820000000003 388.2922499999999,1745.5820000000003 388.2922499999999,1849.8820000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_aksi" data-to="pilih_login" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Login" points="594.4834999999998,1733.5820000000003 594.4834999999998,1745.5820000000003 615.7047499999999,1745.5820000000003 615.7047499999999,1849.8820000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_aksi" data-to="buka_dual" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Dual Connection" points="643.2044999999998,1684.8610000000003 643.2044999999998,1745.5820000000003 909.9495,1745.5820000000003 909.9495,1849.8820000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_daftar" data-to="cek_smtp" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="444.8749999999999,349.89933333333323 444.8749999999999,400.59599999999995 543.6480833333333,400.59599999999995 543.6480833333333,559.442" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_smtp" data-to="simpan_user" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Aktif" points="506.35091666666654,745.9278333333332 506.35091666666654,834.4979999999999 472.77083333333326,834.4979999999999 472.77083333333326,938.7979999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_token" data-to="aktivasi_akun" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="1266.641083333333,318.40683333333334 1266.641083333333,376.59599999999995 1318.5574999999997,376.59599999999995 1318.5574999999997,633.247" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_metode" data-to="cek_verif_tabrakan" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Lokal" points="720.8643333333332,295.55933333333326 720.8643333333332,376.59599999999995 949.4541666666664,376.59599999999995 949.4541666666664,537.8296666666665" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_verif_tabrakan" data-to="buat_sesi" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="949.4541666666664,765.5643333333334 949.4541666666664,834.4979999999999 1196.4394999999997,834.4979999999999 1196.4394999999997,938.7979999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="val_daftar" data-to="tampil_err_auth" data-label="Tidak">
+  <rect x="647.3224999999998" y="1161.5980000000002" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="669.8094999999997" y="1176.7480000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="cek_smtp" data-to="tampil_err_auth" data-label="Gagal">
+  <rect x="541.7935" y="1173.5980000000002" width="44.974000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="564.2805" y="1188.7480000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Gagal</text>
+</g>
+<g class="edge-label" data-from="val_token" data-to="tampil_err_auth" data-label="Tidak">
+  <rect x="1051.7647083333331" y="1173.5980000000002" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1074.2517083333332" y="1188.7480000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="cek_metode" data-to="oauth_google" data-label="Google Sign-In">
+  <rect x="189.06266666666647" y="1016.698" width="85.36600000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="231.74566666666647" y="1031.848" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Google Sign-In</text>
+</g>
+<g class="edge-label" data-from="cek_verif_tabrakan" data-to="tampil_err_auth" data-label="Tidak">
+  <rect x="594.5579999999998" y="1173.5980000000002" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="617.0449999999997" y="1188.7480000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="pilih_aksi" data-to="isi_daftar" data-label="Registrasi Lokal">
+  <rect x="340.2922499999999" y="1776.582" width="95.46400000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="388.02424999999994" y="1791.7320000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Registrasi Lokal</text>
+</g>
+<g class="edge-label" data-from="pilih_aksi" data-to="pilih_login" data-label="Login">
+  <rect x="593.20475" y="1776.582" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="615.69175" y="1791.7320000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Login</text>
+</g>
+<g class="edge-label" data-from="pilih_aksi" data-to="buka_dual" data-label="Dual Connection">
+  <rect x="862.4495" y="1776.582" width="94.27600000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="909.5875" y="1791.7320000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Dual Connection</text>
+</g>
+<g class="edge-label" data-from="val_daftar" data-to="cek_smtp" data-label="Ya">
+  <rect x="528.1480833333331" y="407.59599999999995" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="543.5070833333332" y="422.7459999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="cek_smtp" data-to="simpan_user" data-label="Aktif">
+  <rect x="453.77083333333326" y="865.4979999999999" width="37.846000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="472.69383333333326" y="880.6479999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Aktif</text>
+</g>
+<g class="edge-label" data-from="val_token" data-to="aktivasi_akun" data-label="Ya">
+  <rect x="1303.0575" y="407.59599999999995" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1318.4164999999998" y="422.7459999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="cek_metode" data-to="cek_verif_tabrakan" data-label="Lokal">
+  <rect x="926.9541666666664" y="407.59599999999995" width="44.974000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="949.4411666666664" y="422.7459999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Lokal</text>
+</g>
+<g class="edge-label" data-from="cek_verif_tabrakan" data-to="buat_sesi" data-label="Ya">
+  <rect x="1180.9395" y="865.4979999999999" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1196.2984999999999" y="880.6479999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="node" data-id="start" data-label="●" data-shape="stadium">
+  <rect x="564.4834999999998" y="1453.7980000000002" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="594.4834999999998" y="1472.2480000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">●</text>
+</g>
+<g class="node" data-id="pilih_aksi" data-label="Pilih Aksi Autentikasi?" data-shape="diamond">
+  <polygon points="594.4834999999998,1538.6980000000003 691.9254999999998,1636.1400000000003 594.4834999999998,1733.5820000000003 497.0414999999998,1636.1400000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="594.4834999999998" y="1636.1400000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pilih Aksi Autentikasi?</text>
+</g>
+<g class="node" data-id="isi_daftar" data-label="Isi Form Registrasi Lokal" data-shape="rectangle">
+  <rect x="294.3287499999999" y="1849.8820000000003" width="187.927" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="388.2922499999999" y="1868.3320000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Isi Form Registrasi Lokal</text>
+</g>
+<g class="node" data-id="klik_verif" data-label="Klik Tautan Verifikasi Email" data-shape="rectangle">
+  <rect x="652.4834999999998" y="1453.7980000000002" width="199.78299999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="752.3749999999998" y="1472.2480000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Klik Tautan Verifikasi Email</text>
+</g>
+<g class="node" data-id="pilih_login" data-label="Pilih Login Lokal atau Google" data-shape="rectangle">
+  <rect x="510.25574999999986" y="1849.8820000000003" width="210.898" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="615.7047499999999" y="1868.3320000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pilih Login Lokal atau Google</text>
+</g>
+<g class="node" data-id="buka_dual" data-label="Tautkan Google / Atur Password di Settings" data-shape="rectangle">
+  <rect x="763.3749999999998" y="1849.8820000000003" width="293.149" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="909.9494999999997" y="1868.3320000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tautkan Google / Atur Password di Settings</text>
+</g>
+<g class="node" data-id="end" data-label="◉" data-shape="stadium">
+  <rect x="880.2665" y="1453.7980000000002" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="910.2665" y="1472.2480000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">◉</text>
+</g>
+<g class="node" data-id="tampil_cek_email" data-label="Tampilkan Instruksi Cek Email" data-shape="rectangle">
+  <rect x="488.6188749999999" y="1296.8980000000001" width="216.08499999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="596.6613749999999" y="1315.3480000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Instruksi Cek Email</text>
+</g>
+<g class="node" data-id="tampil_err_auth" data-label="Tampilkan Pesan Kesalahan / Peringatan" data-shape="rectangle">
+  <rect x="732.7038749999998" y="1296.8980000000001" width="282.775" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="874.0913749999997" y="1315.3480000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Pesan Kesalahan / Peringatan</text>
+</g>
+<g class="node" data-id="redirect_app" data-label="Redirect ke Dashboard atau AI Chat Shortcut" data-shape="rectangle">
+  <rect x="1043.4788749999998" y="1296.8980000000001" width="301.2999999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1194.1288749999997" y="1315.3480000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Redirect ke Dashboard atau AI Chat Shortcut</text>
+</g>
+<g class="node" data-id="val_daftar" data-label="Validasi Zod &amp; Email Unik?" data-shape="diamond">
+  <polygon points="481.3076666666666,167.73600000000002 590.6056666666666,277.034 481.3076666666666,386.332 372.0096666666666,277.034" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="481.3076666666666" y="277.034" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Validasi Zod &amp; Email Unik?</text>
+</g>
+<g class="node" data-id="cek_smtp" data-label="Layanan SMTP Tersedia?" data-shape="diamond">
+  <polygon points="543.6480833333333,559.442 655.5395833333332,671.3335 543.6480833333333,783.2249999999999 431.7565833333333,671.3335" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="543.6480833333333" y="671.3335" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Layanan SMTP Tersedia?</text>
+</g>
+<g class="node" data-id="simpan_user" data-label="Hash Password scrypt &amp; Simpan User" data-shape="rectangle">
+  <rect x="341.01633333333325" y="938.7979999999999" width="263.50899999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="472.77083333333326" y="957.2479999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Hash Password scrypt &amp; Simpan User</text>
+</g>
+<g class="node" data-id="val_token" data-label="Token Valid &amp; Aktif?" data-shape="diamond">
+  <polygon points="1236.5069166666663,167.73600000000002 1326.9094166666662,258.1385 1236.5069166666663,348.54100000000005 1146.1044166666663,258.1385" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1236.5069166666663" y="258.1385" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Token Valid &amp; Aktif?</text>
+</g>
+<g class="node" data-id="aktivasi_akun" data-label="Aktivasi Akun email_verified = true" data-shape="rectangle">
+  <rect x="1197.5474999999997" y="633.247" width="242.01999999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1318.5574999999997" y="651.697" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Aktivasi Akun email_verified = true</text>
+</g>
+<g class="node" data-id="cek_metode" data-label="Metode Login?" data-shape="diamond">
+  <polygon points="695.2996666666664,167.736 771.9936666666664,244.43 695.2996666666664,321.124 618.6056666666665,244.43" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="695.2996666666664" y="244.43" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Metode Login?</text>
+</g>
+<g class="node" data-id="cek_verif_tabrakan" data-label="Email Terverifikasi &amp; Tanpa Tabrakan Metode?" data-shape="diamond">
+  <polygon points="892.5204999999999,480.8959999999999 1063.3214999999998,651.6969999999999 892.5204999999999,822.4979999999998 721.7194999999999,651.6969999999999" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="892.5204999999999" y="651.6969999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Email Terverifikasi &amp; Tanpa Tabrakan Metode?</text>
+</g>
+<g class="node" data-id="buat_sesi" data-label="Buat UserSession &amp; Set Cookie" data-shape="rectangle">
+  <rect x="1084.3214999999998" y="938.7979999999999" width="224.23599999999993" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1196.4394999999997" y="957.2479999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Buat UserSession &amp; Set Cookie</text>
+</g>
+<g class="node" data-id="proses_dual" data-label="Validasi &amp; Simpan Dual Connection Account" data-shape="rectangle">
+  <rect x="1354.9094166666664" y="236.84799999999996" width="293.1489999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1501.4839166666663" y="255.29799999999994" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Validasi &amp; Simpan Dual Connection Account</text>
+</g>
+<g class="node" data-id="kirim_email" data-label="Kirim Token Verifikasi Email" data-shape="rectangle">
+  <rect x="301.823" y="1139.9979999999998" width="204.22899999999993" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="403.93749999999994" y="1158.4479999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Kirim Token Verifikasi Email</text>
+</g>
+<g class="node" data-id="oauth_google" data-label="Verifikasi OAuth 2.0 Google" data-shape="rectangle">
+  <rect x="74.03999999999996" y="1139.9979999999998" width="199.783" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="173.93149999999997" y="1158.4479999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Verifikasi OAuth 2.0 Google</text>
+</g>
+</svg>

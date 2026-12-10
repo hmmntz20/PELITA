@@ -6,6 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "diagram": "tsx diagram/gen/index.ts",
+    "diagram:class": "tsx diagram/gen/index.ts --type class",
+    "diagram:er": "tsx diagram/gen/index.ts --type er",
+    "diagram:usecase": "tsx diagram/gen/index.ts --type usecase",
+    "diagram:sequence": "tsx diagram/gen/index.ts --type sequence",
+    "diagram:activity": "tsx diagram/gen/index.ts --type activity",
+    "diagram:state": "tsx diagram/gen/index.ts --type state",
+    "diagram:all": "tsx diagram/gen/index.ts --type all --no-png",
+    "diagram:all-hd": "tsx diagram/gen/index.ts --type all",
     "lint": "eslint"
   },
   "dependencies": {
@@ -38,6 +47,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "beautiful-mermaid": "^1.1.3",
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
     "prisma": "^7.10.1",

@@ -1,0 +1,949 @@
+{
+  "_comment": "Centralized configuration for all PELITA diagram generators. Read by diagram/gen/index.ts",
+
+  "class": {
+    "title": "PELITA (Personal Life Assistant)",
+    "classNames": {
+      "users": "User",
+      "user_sessions": "UserSession",
+      "verification_tokens": "VerificationToken",
+      "wallets": "Wallet",
+      "categories": "Category",
+      "finance_transactions": "FinanceTransaction",
+      "finance_transaction_items": "FinanceTransactionItem",
+      "budget_limits": "BudgetLimit",
+      "nutrition_profiles": "NutritionProfile",
+      "meal_logs": "MealLog",
+      "meal_log_items": "MealLogItem",
+      "custom_foods": "CustomFood",
+      "favorite_meals": "FavoriteMeal",
+      "schedule_items": "ScheduleItem",
+      "recurrence_rules": "RecurrenceRule",
+      "reminder_jobs": "ReminderJob",
+      "in_app_notifications": "InAppNotification",
+      "push_subscriptions": "PushSubscription",
+      "attachment_files": "AttachmentFile",
+      "idempotency_records": "IdempotencyRecord"
+    },
+    "classOrder": [
+      "users", "user_sessions", "verification_tokens",
+      "wallets", "categories", "finance_transactions", "finance_transaction_items", "budget_limits",
+      "nutrition_profiles", "meal_logs", "meal_log_items", "custom_foods", "favorite_meals",
+      "schedule_items", "recurrence_rules",
+      "reminder_jobs", "in_app_notifications", "push_subscriptions",
+      "attachment_files", "idempotency_records"
+    ],
+    "extraMethods": {
+      "user_sessions": ["isExpired() Boolean", "revoke() void"],
+      "verification_tokens": ["isConsumed() Boolean", "consume() void"],
+      "wallets": ["archive() void"],
+      "categories": ["archive() void"],
+      "finance_transaction_items": ["calculateSubtotal() Decimal"],
+      "budget_limits": ["isExceeded(spend) Boolean", "isWarnThresholdReached(spend) Boolean"],
+      "nutrition_profiles": ["calculateBMR() Decimal", "calculateTDEE() Decimal"],
+      "meal_logs": ["getTotalCalories() Decimal"],
+      "custom_foods": ["getNutritionPer100g() NutritionFacts"],
+      "schedule_items": ["isRecurring() Boolean", "isDue() Boolean"],
+      "recurrence_rules": ["getNextOccurrence(after) DateTime", "isExpired() Boolean"],
+      "reminder_jobs": ["markProcessed() void", "markFailed() void"],
+      "in_app_notifications": ["markRead() void"],
+      "push_subscriptions": ["deactivate() void"],
+      "idempotency_records": ["isDuplicate(key) Boolean"]
+    },
+    "serviceClasses": [
+      {
+        "name": "AuthService",
+        "stereotype": "Service",
+        "attributes": [],
+        "methods": [
+          "+register(data) User",
+          "+login(data) UserSession",
+          "+logout(id) void",
+          "+verifyEmail(token) Boolean",
+          "+hashPassword(raw) String",
+          "+generateRawToken() String"
+        ]
+      },
+      {
+        "name": "PgBossWorker",
+        "stereotype": "Service",
+        "attributes": ["+String queue_name"],
+        "methods": [
+          "+start() void",
+          "+work(queue, handler) void",
+          "+processReminderDispatch(job) void"
+        ]
+      }
+    ],
+    "relationLabels": {
+      "User->UserSession": "owns",
+      "User->VerificationToken": "issues",
+      "User->Wallet": "owns",
+      "User->FinanceTransaction": "records",
+      "User->BudgetLimit": "configures",
+      "User->Category": "defines",
+      "Wallet->FinanceTransaction": "holds",
+      "Category->FinanceTransaction": "categorizes",
+      "FinanceTransaction->FinanceTransactionItem": "contains",
+      "User->NutritionProfile": "has",
+      "User->MealLog": "logs",
+      "User->CustomFood": "creates",
+      "User->FavoriteMeal": "saves",
+      "MealLog->MealLogItem": "contains",
+      "CustomFood->MealLogItem": "referenced by",
+      "User->ScheduleItem": "schedules",
+      "ScheduleItem->RecurrenceRule": "governed by",
+      "User->ReminderJob": "queued for",
+      "User->InAppNotification": "receives",
+      "User->PushSubscription": "subscribes",
+      "User->AttachmentFile": "uploads",
+      "User->IdempotencyRecord": "deduplicated by",
+      "ReminderJob->InAppNotification": "triggers",
+      "AttachmentFile->FinanceTransaction": "receipt",
+      "AttachmentFile->MealLog": "food photo"
+    },
+    "extraRelations": [
+      { "from": "AuthService", "to": "User", "label": "creates", "sym": "..>" },
+      { "from": "AuthService", "to": "UserSession", "label": "creates / revokes", "sym": "..>" },
+      { "from": "AuthService", "to": "VerificationToken", "label": "creates / consumes", "sym": "..>" },
+      { "from": "PgBossWorker", "to": "ReminderJob", "label": "processes", "sym": "..>" }
+    ]
+  },
+
+  "er": {
+    "title": "PELITA — Entity Relationship Diagram",
+    "classNames": {
+      "users": "User",
+      "user_sessions": "UserSession",
+      "verification_tokens": "VerificationToken",
+      "wallets": "Wallet",
+      "categories": "Category",
+      "finance_transactions": "FinanceTransaction",
+      "finance_transaction_items": "FinanceTransactionItem",
+      "budget_limits": "BudgetLimit",
+      "nutrition_profiles": "NutritionProfile",
+      "meal_logs": "MealLog",
+      "meal_log_items": "MealLogItem",
+      "custom_foods": "CustomFood",
+      "favorite_meals": "FavoriteMeal",
+      "schedule_items": "ScheduleItem",
+      "recurrence_rules": "RecurrenceRule",
+      "reminder_jobs": "ReminderJob",
+      "in_app_notifications": "InAppNotification",
+      "push_subscriptions": "PushSubscription",
+      "attachment_files": "AttachmentFile",
+      "idempotency_records": "IdempotencyRecord"
+    },
+    "exclude": []
+  },
+
+  "usecase": {
+    "title": "Usecase Diagram Sistem PELITA",
+    "systemName": "Sistem PELITA (Personal Life Assistant)",
+    "actors": [
+      {
+        "id": "calon_pengguna",
+        "label": "Calon Pengguna",
+        "subtitle": "(Unauthenticated User)",
+        "position": "left"
+      },
+      {
+        "id": "pengguna_terdaftar",
+        "label": "Pengguna Terdaftar",
+        "subtitle": "(Authenticated User)",
+        "position": "left"
+      }
+    ],
+    "usecases": [
+      {
+        "id": "uc_01",
+        "label": "UC-01: Registrasi & Verifikasi Email Akun Lokal",
+        "actors": ["calon_pengguna"]
+      },
+      {
+        "id": "uc_02",
+        "label": "UC-02: Login Pengguna Lokal, Google Sign-In & Dual Connection",
+        "actors": ["calon_pengguna", "pengguna_terdaftar"]
+      },
+      {
+        "id": "uc_03",
+        "label": "UC-03: Pemulihan/Ubah/Set Password & Hapus Akun Permanen",
+        "actors": ["calon_pengguna", "pengguna_terdaftar"]
+      },
+      {
+        "id": "uc_04",
+        "label": "UC-04: Kelola Wallet, Kategori, dan Anggaran Keuangan",
+        "actors": ["pengguna_terdaftar"]
+      },
+      {
+        "id": "uc_05",
+        "label": "UC-05: Pencatatan Transaksi Keuangan, OCR Struk & Kalkulasi Saldo",
+        "actors": ["pengguna_terdaftar"]
+      },
+      {
+        "id": "uc_06",
+        "label": "UC-06: Interaksi AI Chat Multimodal, Kartu Klarifikasi & Persistensi",
+        "actors": ["pengguna_terdaftar"]
+      },
+      {
+        "id": "uc_07",
+        "label": "UC-07: Kelola Agenda Terpadu, OCR Agenda WA & Recurrence",
+        "actors": ["pengguna_terdaftar"]
+      },
+      {
+        "id": "uc_08",
+        "label": "UC-08: Kelola Profil Nutrisi, Makanan/Air Putih & Note Koreksi Foto",
+        "actors": ["pengguna_terdaftar"]
+      },
+      {
+        "id": "uc_09",
+        "label": "UC-09: Visualisasi Dashboard, Pengaturan & Ekspor CSV/PDF/JSON",
+        "actors": ["pengguna_terdaftar"]
+      },
+      {
+        "id": "uc_10",
+        "label": "UC-10: Pengiriman Pengingat Terjadwal via PWA Web Push & In-App",
+        "actors": ["pengguna_terdaftar"]
+      }
+    ],
+    "realization": {
+      "fileName": "usecase-realization",
+      "title": "Diagram Realisasi Use Case Sistem PELITA",
+      "useCaseGroupLabel": "Use Case Sistem PELITA (SRS)",
+      "subsystemGroupLabel": "Subsistem Layanan Perancangan (SDD — Pola BCE)",
+      "subsystems": [
+        {
+          "id": "auth_subsystem",
+          "name": "AuthSubsystem",
+          "detail": "Dual Connection Account, Session & SMTP",
+          "usecases": ["uc_01", "uc_02", "uc_03"]
+        },
+        {
+          "id": "finance_subsystem",
+          "name": "FinanceSubsystem",
+          "detail": "Wallet, Income & Expense, OCR Struk",
+          "usecases": ["uc_04", "uc_05"]
+        },
+        {
+          "id": "aichat_subsystem",
+          "name": "AIChatSubsystem",
+          "detail": "Qwen3-VL-8B, Faster-Whisper & ChatMessage",
+          "usecases": ["uc_06"]
+        },
+        {
+          "id": "schedule_subsystem",
+          "name": "ScheduleSubsystem",
+          "detail": "Agenda Terpadu, OCR WA & Recurrence",
+          "usecases": ["uc_07"]
+        },
+        {
+          "id": "nutrition_subsystem",
+          "name": "NutritionSubsystem",
+          "detail": "Profil, MealLog, Air Putih & Note Foto",
+          "usecases": ["uc_08"]
+        },
+        {
+          "id": "dashboard_export_subsystem",
+          "name": "DashboardExportSubsystem",
+          "detail": "Dashboard, Settings & Ekspor CSV/PDF/JSON",
+          "usecases": ["uc_09"]
+        },
+        {
+          "id": "reminder_pwa_subsystem",
+          "name": "ReminderPWASubsystem",
+          "detail": "pg-boss Scheduler & PWA Web Push",
+          "usecases": ["uc_10"]
+        }
+      ]
+    }
+  },
+
+  "sequence": {
+    "title": "PELITA — Sequence Diagrams",
+    "sequences": [
+      {
+        "id": "login",
+        "title": "Login Flow (Email/Password)",
+        "autonumber": true,
+        "participants": [
+          { "id": "User", "type": "actor" },
+          { "id": "Browser", "label": "Browser (Next.js)" },
+          { "id": "AuthAPI", "label": "Auth API Route" },
+          { "id": "AuthSvc", "label": "AuthService" },
+          { "id": "DB", "label": "PostgreSQL" }
+        ],
+        "steps": [
+          { "kind": "message", "from": "User", "to": "Browser", "type": "->>", "label": "Submit login form (email, password)" },
+          { "kind": "message", "from": "Browser", "to": "AuthAPI", "type": "->>", "label": "POST /api/auth/sign-in" },
+          { "kind": "message", "from": "AuthAPI", "to": "AuthSvc", "type": "->>", "label": "login(email, password)" },
+          { "kind": "message", "from": "AuthSvc", "to": "DB", "type": "->>", "label": "SELECT user WHERE email = ?" },
+          { "kind": "message", "from": "DB", "to": "AuthSvc", "type": "-->>", "label": "User row" },
+          {
+            "kind": "alt",
+            "condition": "password valid & email verified",
+            "messages": [
+              { "from": "AuthSvc", "to": "DB", "type": "->>", "label": "INSERT user_sessions" },
+              { "from": "DB", "to": "AuthSvc", "type": "-->>", "label": "session_id" },
+              { "from": "AuthSvc", "to": "AuthAPI", "type": "-->>", "label": "session token" },
+              { "from": "AuthAPI", "to": "Browser", "type": "-->>", "label": "200 OK + Set-Cookie: session" },
+              { "from": "Browser", "to": "User", "type": "-->>", "label": "Redirect to Dashboard" }
+            ],
+            "else": [
+              {
+                "condition": "wrong password / email not verified",
+                "messages": [
+                  { "from": "AuthSvc", "to": "AuthAPI", "type": "-->>", "label": "Error: invalid credentials" },
+                  { "from": "AuthAPI", "to": "Browser", "type": "-->>", "label": "401 Unauthorized" },
+                  { "from": "Browser", "to": "User", "type": "-->>", "label": "Show error message" }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ai-chat-schedule",
+        "title": "AI Chat: Create Schedule Item",
+        "autonumber": true,
+        "participants": [
+          { "id": "User", "type": "actor" },
+          { "id": "ChatUI", "label": "AI Chat Panel" },
+          { "id": "ChatAPI", "label": "POST /api/ai/chat" },
+          { "id": "AIRouter", "label": "AI Intent Router" },
+          { "id": "ExtAI", "label": "External AI API" },
+          { "id": "SchedSvc", "label": "ScheduleService" },
+          { "id": "DB", "label": "PostgreSQL" }
+        ],
+        "steps": [
+          { "kind": "message", "from": "User", "to": "ChatUI", "type": "->>", "label": "\"Meeting with supervisor tomorrow 2 PM\"" },
+          { "kind": "message", "from": "ChatUI", "to": "ChatAPI", "type": "->>", "label": "POST { message, userId }" },
+          { "kind": "message", "from": "ChatAPI", "to": "AIRouter", "type": "->>", "label": "route(message)" },
+          { "kind": "message", "from": "AIRouter", "to": "ExtAI", "type": "->>", "label": "classify & extract intent + entities" },
+          { "kind": "message", "from": "ExtAI", "to": "AIRouter", "type": "-->>", "label": "{ intent: CREATE_SCHEDULE, title, datetime, type }" },
+          { "kind": "message", "from": "AIRouter", "to": "SchedSvc", "type": "->>", "label": "createScheduleItem(data, userId)" },
+          { "kind": "message", "from": "SchedSvc", "to": "DB", "type": "->>", "label": "INSERT schedule_items + reminder_jobs" },
+          { "kind": "message", "from": "DB", "to": "SchedSvc", "type": "-->>", "label": "schedule_item" },
+          { "kind": "message", "from": "SchedSvc", "to": "AIRouter", "type": "-->>", "label": "saved item" },
+          { "kind": "message", "from": "AIRouter", "to": "ChatAPI", "type": "-->>", "label": "\"Noted — saved to Schedule\"" },
+          { "kind": "message", "from": "ChatAPI", "to": "ChatUI", "type": "-->>", "label": "AI response text" },
+          { "kind": "message", "from": "ChatUI", "to": "User", "type": "-->>", "label": "Show confirmation card" }
+        ]
+      },
+      {
+        "id": "record-transaction",
+        "title": "Record Finance Transaction",
+        "autonumber": true,
+        "participants": [
+          { "id": "User", "type": "actor" },
+          { "id": "FinanceUI", "label": "Finance UI" },
+          { "id": "FinanceAPI", "label": "Finance API Route" },
+          { "id": "FinanceSvc", "label": "FinanceService" },
+          { "id": "BudgetSvc", "label": "BudgetService" },
+          { "id": "DB", "label": "PostgreSQL" }
+        ],
+        "steps": [
+          { "kind": "message", "from": "User", "to": "FinanceUI", "type": "->>", "label": "Fill transaction form (amount, type, wallet, category)" },
+          { "kind": "message", "from": "FinanceUI", "to": "FinanceAPI", "type": "->>", "label": "POST /api/finance/transactions" },
+          { "kind": "message", "from": "FinanceAPI", "to": "FinanceSvc", "type": "->>", "label": "createTransaction(data, userId)" },
+          { "kind": "message", "from": "FinanceSvc", "to": "DB", "type": "->>", "label": "BEGIN TRANSACTION" },
+          { "kind": "message", "from": "FinanceSvc", "to": "DB", "type": "->>", "label": "INSERT finance_transactions" },
+          { "kind": "message", "from": "FinanceSvc", "to": "BudgetSvc", "type": "->>", "label": "checkBudgetLimit(userId, amount)" },
+          { "kind": "message", "from": "BudgetSvc", "to": "DB", "type": "->>", "label": "SELECT budget_limits + spending total" },
+          { "kind": "message", "from": "DB", "to": "BudgetSvc", "type": "-->>", "label": "limits & totals" },
+          {
+            "kind": "alt",
+            "condition": "spending >= warn threshold (80%)",
+            "messages": [
+              { "from": "BudgetSvc", "to": "DB", "type": "->>", "label": "INSERT in_app_notifications (budget warning)" }
+            ],
+            "else": [
+              { "condition": "OK", "messages": [{ "from": "BudgetSvc", "to": "FinanceSvc", "type": "-->>", "label": "OK" }] }
+            ]
+          },
+          { "kind": "message", "from": "FinanceSvc", "to": "DB", "type": "->>", "label": "COMMIT" },
+          { "kind": "message", "from": "FinanceSvc", "to": "FinanceAPI", "type": "-->>", "label": "transaction created" },
+          { "kind": "message", "from": "FinanceAPI", "to": "FinanceUI", "type": "-->>", "label": "201 Created" },
+          { "kind": "message", "from": "FinanceUI", "to": "User", "type": "-->>", "label": "Update balance & transaction history" }
+        ]
+      },
+      {
+        "id": "pwa-push-notification",
+        "title": "PWA Web Push Notification (Reminder)",
+        "autonumber": true,
+        "participants": [
+          { "id": "PgBoss", "label": "PgBoss Worker" },
+          { "id": "DB", "label": "PostgreSQL" },
+          { "id": "WebPushLib", "label": "web-push Library" },
+          { "id": "BrowserPush", "label": "Browser Push Service" },
+          { "id": "SW", "label": "Service Worker (device)" },
+          { "id": "User", "type": "actor" }
+        ],
+        "steps": [
+          { "kind": "message", "from": "PgBoss", "to": "DB", "type": "->>", "label": "Poll reminder_jobs WHERE scheduled_at <= NOW()" },
+          { "kind": "message", "from": "DB", "to": "PgBoss", "type": "-->>", "label": "pending jobs" },
+          {
+            "kind": "loop",
+            "label": "each pending job",
+            "messages": [
+              { "from": "PgBoss", "to": "DB", "type": "->>", "label": "SELECT push_subscriptions WHERE user_id = ?" },
+              { "from": "DB", "to": "PgBoss", "type": "-->>", "label": "subscription endpoint + keys" },
+              { "from": "PgBoss", "to": "WebPushLib", "type": "->>", "label": "sendNotification(subscription, payload)" },
+              { "from": "WebPushLib", "to": "BrowserPush", "type": "->>", "label": "HTTP POST encrypted payload" },
+              { "from": "BrowserPush", "to": "SW", "type": "->>", "label": "push event" },
+              { "from": "SW", "to": "User", "type": "->>", "label": "showNotification(title, body)" },
+              { "from": "PgBoss", "to": "DB", "type": "->>", "label": "UPDATE reminder_jobs SET status = 'sent'" }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  "activity": {
+    "title": "PELITA — Activity Diagrams",
+    "activities": [
+      {
+        "id": "uc01-uc02-auth-dual-connection",
+        "title": "Activity Diagram UC-01 & UC-02: Registrasi, Verifikasi Email, Login, dan Dual Connection",
+        "lanes": [
+          {
+            "id": "lane_user",
+            "label": "Pengguna",
+            "nodes": ["start", "pilih_aksi", "isi_daftar", "klik_verif", "pilih_login", "buka_dual", "end"]
+          },
+          {
+            "id": "lane_ui",
+            "label": "UI/PWA Client",
+            "nodes": ["tampil_cek_email", "tampil_err_auth", "redirect_app"]
+          },
+          {
+            "id": "lane_be",
+            "label": "Backend Next.js & Worker",
+            "nodes": ["val_daftar", "cek_smtp", "simpan_user", "val_token", "aktivasi_akun", "cek_metode", "cek_verif_tabrakan", "buat_sesi", "proses_dual"]
+          },
+          {
+            "id": "lane_ext",
+            "label": "SMTP / Google OAuth",
+            "nodes": ["kirim_email", "oauth_google"]
+          }
+        ],
+        "nodes": [
+          { "id": "start", "label": "Start", "shape": "start" },
+          { "id": "pilih_aksi", "label": "Pilih Aksi Autentikasi?", "shape": "decision" },
+          { "id": "isi_daftar", "label": "Isi Form Registrasi Lokal" },
+          { "id": "val_daftar", "label": "Validasi Zod & Email Unik?", "shape": "decision" },
+          { "id": "cek_smtp", "label": "Layanan SMTP Tersedia?", "shape": "decision" },
+          { "id": "simpan_user", "label": "Hash Password scrypt & Simpan User" },
+          { "id": "kirim_email", "label": "Kirim Token Verifikasi Email" },
+          { "id": "tampil_cek_email", "label": "Tampilkan Instruksi Cek Email" },
+          { "id": "klik_verif", "label": "Klik Tautan Verifikasi Email" },
+          { "id": "val_token", "label": "Token Valid & Aktif?", "shape": "decision" },
+          { "id": "aktivasi_akun", "label": "Aktivasi Akun email_verified = true" },
+          { "id": "pilih_login", "label": "Pilih Login Lokal atau Google" },
+          { "id": "cek_metode", "label": "Metode Login?", "shape": "decision" },
+          { "id": "oauth_google", "label": "Verifikasi OAuth 2.0 Google" },
+          { "id": "cek_verif_tabrakan", "label": "Email Terverifikasi & Tanpa Tabrakan Metode?", "shape": "decision" },
+          { "id": "buat_sesi", "label": "Buat UserSession & Set Cookie" },
+          { "id": "buka_dual", "label": "Tautkan Google / Atur Password di Settings" },
+          { "id": "proses_dual", "label": "Validasi & Simpan Dual Connection Account" },
+          { "id": "tampil_err_auth", "label": "Tampilkan Pesan Kesalahan / Peringatan" },
+          { "id": "redirect_app", "label": "Redirect ke Dashboard atau AI Chat Shortcut" },
+          { "id": "end", "label": "End", "shape": "end" }
+        ],
+        "edges": [
+          { "from": "start", "to": "pilih_aksi" },
+          { "from": "pilih_aksi", "to": "isi_daftar", "label": "Registrasi Lokal" },
+          { "from": "isi_daftar", "to": "val_daftar" },
+          { "from": "val_daftar", "to": "tampil_err_auth", "label": "Tidak" },
+          { "from": "val_daftar", "to": "cek_smtp", "label": "Ya" },
+          { "from": "cek_smtp", "to": "tampil_err_auth", "label": "Gagal" },
+          { "from": "cek_smtp", "to": "simpan_user", "label": "Aktif" },
+          { "from": "simpan_user", "to": "kirim_email" },
+          { "from": "kirim_email", "to": "tampil_cek_email" },
+          { "from": "tampil_cek_email", "to": "klik_verif" },
+          { "from": "klik_verif", "to": "val_token" },
+          { "from": "val_token", "to": "tampil_err_auth", "label": "Tidak" },
+          { "from": "val_token", "to": "aktivasi_akun", "label": "Ya" },
+          { "from": "aktivasi_akun", "to": "redirect_app" },
+          { "from": "pilih_aksi", "to": "pilih_login", "label": "Login" },
+          { "from": "pilih_login", "to": "cek_metode" },
+          { "from": "cek_metode", "to": "cek_verif_tabrakan", "label": "Lokal" },
+          { "from": "cek_metode", "to": "oauth_google", "label": "Google Sign-In" },
+          { "from": "oauth_google", "to": "cek_verif_tabrakan" },
+          { "from": "cek_verif_tabrakan", "to": "tampil_err_auth", "label": "Tidak" },
+          { "from": "cek_verif_tabrakan", "to": "buat_sesi", "label": "Ya" },
+          { "from": "buat_sesi", "to": "redirect_app" },
+          { "from": "pilih_aksi", "to": "buka_dual", "label": "Dual Connection" },
+          { "from": "buka_dual", "to": "proses_dual" },
+          { "from": "proses_dual", "to": "redirect_app" },
+          { "from": "tampil_err_auth", "to": "end" },
+          { "from": "redirect_app", "to": "end" }
+        ]
+      },
+      {
+        "id": "uc03-reset-password-delete-account",
+        "title": "Activity Diagram UC-03: Reset Password dan Penghapusan Akun Permanen",
+        "lanes": [
+          {
+            "id": "lane_user",
+            "label": "Pengguna",
+            "nodes": ["start", "pilih_uc03", "input_email", "input_pw_baru", "reauth_konfirm", "end"]
+          },
+          {
+            "id": "lane_ui",
+            "label": "UI/PWA Client",
+            "nodes": ["tampil_notif_reset", "tampil_err_uc03", "redirect_login"]
+          },
+          {
+            "id": "lane_be",
+            "label": "Backend Next.js & PostgreSQL",
+            "nodes": ["cek_akun_lokal", "buat_token_reset", "val_token_reset", "update_password", "val_reauth", "hapus_permanen"]
+          },
+          {
+            "id": "lane_ext",
+            "label": "Layanan Email SMTP",
+            "nodes": ["kirim_link_reset"]
+          }
+        ],
+        "nodes": [
+          { "id": "start", "label": "Start", "shape": "start" },
+          { "id": "pilih_uc03", "label": "Pilih Aksi Keamanan Akun?", "shape": "decision" },
+          { "id": "input_email", "label": "Masukkan Email Akun Lokal" },
+          { "id": "cek_akun_lokal", "label": "Akun Lokal Ditemukan?", "shape": "decision" },
+          { "id": "buat_token_reset", "label": "Generate Token Reset Sekali Pakai" },
+          { "id": "kirim_link_reset", "label": "Kirim Tautan Reset Password" },
+          { "id": "tampil_notif_reset", "label": "Tampilkan Notifikasi Tautan Terkirim" },
+          { "id": "input_pw_baru", "label": "Buka Tautan & Isi Password Baru" },
+          { "id": "val_token_reset", "label": "Token Valid & Belum Kedaluwarsa?", "shape": "decision" },
+          { "id": "update_password", "label": "Simpan Hash Password Baru & Cabut Sesi Lama" },
+          { "id": "reauth_konfirm", "label": "Autentikasi Ulang & Konfirmasi Eksplisit DELETE" },
+          { "id": "val_reauth", "label": "Re-Auth & Konfirmasi Valid?", "shape": "decision" },
+          { "id": "hapus_permanen", "label": "Hapus Permanen Data Domain, Lampiran, Push & Sesi" },
+          { "id": "tampil_err_uc03", "label": "Tampilkan Pesan Gagal / Token Kedaluwarsa" },
+          { "id": "redirect_login", "label": "Redirect ke Halaman Login" },
+          { "id": "end", "label": "End", "shape": "end" }
+        ],
+        "edges": [
+          { "from": "start", "to": "pilih_uc03" },
+          { "from": "pilih_uc03", "to": "input_email", "label": "Reset Password" },
+          { "from": "input_email", "to": "cek_akun_lokal" },
+          { "from": "cek_akun_lokal", "to": "tampil_err_uc03", "label": "Tidak" },
+          { "from": "cek_akun_lokal", "to": "buat_token_reset", "label": "Ya" },
+          { "from": "buat_token_reset", "to": "kirim_link_reset" },
+          { "from": "kirim_link_reset", "to": "tampil_notif_reset" },
+          { "from": "tampil_notif_reset", "to": "input_pw_baru" },
+          { "from": "input_pw_baru", "to": "val_token_reset" },
+          { "from": "val_token_reset", "to": "tampil_err_uc03", "label": "Tidak" },
+          { "from": "val_token_reset", "to": "update_password", "label": "Ya" },
+          { "from": "update_password", "to": "redirect_login" },
+          { "from": "pilih_uc03", "to": "reauth_konfirm", "label": "Hapus Akun Permanen" },
+          { "from": "reauth_konfirm", "to": "val_reauth" },
+          { "from": "val_reauth", "to": "tampil_err_uc03", "label": "Tidak" },
+          { "from": "val_reauth", "to": "hapus_permanen", "label": "Ya" },
+          { "from": "hapus_permanen", "to": "redirect_login" },
+          { "from": "tampil_err_uc03", "to": "end" },
+          { "from": "redirect_login", "to": "end" }
+        ]
+      },
+      {
+        "id": "uc04-uc05-finance-ocr-saldo",
+        "title": "Activity Diagram UC-04 & UC-05: Transaksi Keuangan, OCR Struk, dan Kalkulasi Saldo",
+        "lanes": [
+          {
+            "id": "lane_user",
+            "label": "Pengguna",
+            "nodes": ["start", "pilih_input", "isi_manual", "unggah_struk", "review_ocr", "end"]
+          },
+          {
+            "id": "lane_ui",
+            "label": "UI/PWA Client",
+            "nodes": ["tampil_draf_ocr", "tampil_err_fin", "tampil_ringkasan"]
+          },
+          {
+            "id": "lane_be",
+            "label": "Backend Finance Service",
+            "nodes": ["val_zod_dup", "simpan_tx", "hitung_saldo", "cek_backdated", "cek_anggaran", "buat_notif_budget"]
+          },
+          {
+            "id": "lane_ai",
+            "label": "Layanan OCR/AI",
+            "nodes": ["ekstrak_ocr"]
+          }
+        ],
+        "nodes": [
+          { "id": "start", "label": "Start", "shape": "start" },
+          { "id": "pilih_input", "label": "Metode Input Transaksi?", "shape": "decision" },
+          { "id": "isi_manual", "label": "Isi Form Income, Expense, atau Refund" },
+          { "id": "unggah_struk", "label": "Unggah Foto Struk Belanja" },
+          { "id": "ekstrak_ocr", "label": "Ekstraksi Item & Nominal via OCR/AI" },
+          { "id": "tampil_draf_ocr", "label": "Tampilkan Tabel Review Line Items OCR" },
+          { "id": "review_ocr", "label": "Periksa & Konfirmasi Draf OCR" },
+          { "id": "val_zod_dup", "label": "Validasi Zod, Idempotensi & Bebas Duplikasi?", "shape": "decision" },
+          { "id": "tampil_err_fin", "label": "Tampilkan Error Validasi / Duplikat" },
+          { "id": "simpan_tx", "label": "Simpan Transaksi & Tautan Refund jika Ada" },
+          { "id": "hitung_saldo", "label": "Hitung Ulang Saldo Wallet & Net Spending" },
+          { "id": "cek_backdated", "label": "Transaksi Backdated?", "shape": "decision" },
+          { "id": "cek_anggaran", "label": "Net Spending Mencapai Ambang 80% atau 100%?", "shape": "decision" },
+          { "id": "buat_notif_budget", "label": "Buat Peringatan Anggaran In-App" },
+          { "id": "tampil_ringkasan", "label": "Tampilkan Bukti & Ringkasan Saldo Terbaru" },
+          { "id": "end", "label": "End", "shape": "end" }
+        ],
+        "edges": [
+          { "from": "start", "to": "pilih_input" },
+          { "from": "pilih_input", "to": "isi_manual", "label": "Input Manual" },
+          { "from": "isi_manual", "to": "val_zod_dup" },
+          { "from": "pilih_input", "to": "unggah_struk", "label": "OCR Struk" },
+          { "from": "unggah_struk", "to": "ekstrak_ocr" },
+          { "from": "ekstrak_ocr", "to": "tampil_draf_ocr" },
+          { "from": "tampil_draf_ocr", "to": "review_ocr" },
+          { "from": "review_ocr", "to": "val_zod_dup" },
+          { "from": "val_zod_dup", "to": "tampil_err_fin", "label": "Tidak" },
+          { "from": "tampil_err_fin", "to": "end" },
+          { "from": "val_zod_dup", "to": "simpan_tx", "label": "Ya" },
+          { "from": "simpan_tx", "to": "hitung_saldo" },
+          { "from": "hitung_saldo", "to": "cek_backdated" },
+          { "from": "cek_backdated", "to": "tampil_ringkasan", "label": "Ya" },
+          { "from": "cek_backdated", "to": "cek_anggaran", "label": "Tidak" },
+          { "from": "cek_anggaran", "to": "buat_notif_budget", "label": "Ya" },
+          { "from": "buat_notif_budget", "to": "tampil_ringkasan" },
+          { "from": "cek_anggaran", "to": "tampil_ringkasan", "label": "Tidak" },
+          { "from": "tampil_ringkasan", "to": "end" }
+        ]
+      },
+      {
+        "id": "uc06-ai-chat-multimodal",
+        "title": "Activity Diagram UC-06: Interaksi AI Chat Multimodal dan Kartu Klarifikasi Interaktif",
+        "lanes": [
+          {
+            "id": "lane_user",
+            "label": "Pengguna",
+            "nodes": ["start", "kirim_input", "respon_kartu", "konfirm_hapus", "end"]
+          },
+          {
+            "id": "lane_ui",
+            "label": "UI/PWA Client",
+            "nodes": ["tampil_out_of_scope", "tampil_kartu_klarif", "tampil_konfirm_hapus", "tampil_noted"]
+          },
+          {
+            "id": "lane_be",
+            "label": "Backend AI Orchestrator",
+            "nodes": ["praproses", "cek_relevan", "cek_lengkap", "cek_aksi_hapus", "val_simpan_domain"]
+          },
+          {
+            "id": "lane_ai",
+            "label": "Layanan AI Lokal/Eksternal",
+            "nodes": ["klasifikasi_ekstrak"]
+          }
+        ],
+        "nodes": [
+          { "id": "start", "label": "Start", "shape": "start" },
+          { "id": "kirim_input", "label": "Kirim Pesan Teks, Suara, atau Foto" },
+          { "id": "praproses", "label": "Pra-proses STT / OCR & Cek Izin AI" },
+          { "id": "klasifikasi_ekstrak", "label": "Klasifikasi Intent & Ekstrak Entitas Lintas-Domain" },
+          { "id": "cek_relevan", "label": "Sesuai Konteks Domain PELITA?", "shape": "decision" },
+          { "id": "tampil_out_of_scope", "label": "Balas Penolakan Pesan di Luar Konteks" },
+          { "id": "cek_lengkap", "label": "Data Entitas Lengkap & Jelas?", "shape": "decision" },
+          { "id": "tampil_kartu_klarif", "label": "Tampilkan Kartu Klarifikasi Interaktif" },
+          { "id": "respon_kartu", "label": "Lengkapi / Koreksi Pilihan pada Kartu" },
+          { "id": "cek_aksi_hapus", "label": "Mengandung Aksi Penghapusan?", "shape": "decision" },
+          { "id": "tampil_konfirm_hapus", "label": "Tampilkan Kartu Konfirmasi Hapus Permanen" },
+          { "id": "konfirm_hapus", "label": "Setuju Hapus Permanen?", "shape": "decision" },
+          { "id": "val_simpan_domain", "label": "Validasi Backend Zod & Eksekusi ke Domain" },
+          { "id": "tampil_noted", "label": "Tampilkan Respons Noted - Saved & Kartu Aksi" },
+          { "id": "end", "label": "End", "shape": "end" }
+        ],
+        "edges": [
+          { "from": "start", "to": "kirim_input" },
+          { "from": "kirim_input", "to": "praproses" },
+          { "from": "praproses", "to": "klasifikasi_ekstrak" },
+          { "from": "klasifikasi_ekstrak", "to": "cek_relevan" },
+          { "from": "cek_relevan", "to": "tampil_out_of_scope", "label": "Tidak" },
+          { "from": "tampil_out_of_scope", "to": "end" },
+          { "from": "cek_relevan", "to": "cek_lengkap", "label": "Ya" },
+          { "from": "cek_lengkap", "to": "tampil_kartu_klarif", "label": "Belum" },
+          { "from": "tampil_kartu_klarif", "to": "respon_kartu" },
+          { "from": "respon_kartu", "to": "cek_lengkap" },
+          { "from": "cek_lengkap", "to": "cek_aksi_hapus", "label": "Ya" },
+          { "from": "cek_aksi_hapus", "to": "tampil_konfirm_hapus", "label": "Ya" },
+          { "from": "tampil_konfirm_hapus", "to": "konfirm_hapus" },
+          { "from": "konfirm_hapus", "to": "end", "label": "Batal" },
+          { "from": "konfirm_hapus", "to": "val_simpan_domain", "label": "Ya" },
+          { "from": "cek_aksi_hapus", "to": "val_simpan_domain", "label": "Tidak" },
+          { "from": "val_simpan_domain", "to": "tampil_noted" },
+          { "from": "tampil_noted", "to": "end" }
+        ]
+      },
+      {
+        "id": "uc07-schedule-ocr-recurrence",
+        "title": "Activity Diagram UC-07: Pengelolaan Agenda Terpadu, OCR Agenda WA, dan Recurrence",
+        "lanes": [
+          {
+            "id": "lane_user",
+            "label": "Pengguna",
+            "nodes": ["start", "pilih_sumber", "isi_agenda", "unggah_wa", "konfirm_draf_wa", "pilih_scope", "end"]
+          },
+          {
+            "id": "lane_ui",
+            "label": "UI/PWA Client",
+            "nodes": ["tampil_draf_wa", "tampil_err_sched", "update_kalender"]
+          },
+          {
+            "id": "lane_be",
+            "label": "Backend Schedule Service & Worker",
+            "nodes": ["cek_edit_berulang", "val_schedule", "simpan_agenda", "jadwalkan_reminder"]
+          },
+          {
+            "id": "lane_ai",
+            "label": "Layanan OCR/AI",
+            "nodes": ["ekstrak_wa"]
+          }
+        ],
+        "nodes": [
+          { "id": "start", "label": "Start", "shape": "start" },
+          { "id": "pilih_sumber", "label": "Sumber Input Agenda?", "shape": "decision" },
+          { "id": "isi_agenda", "label": "Isi / Edit Task, Event, Deadline & Recurrence" },
+          { "id": "unggah_wa", "label": "Unggah Tangkapan Layar Agenda WA" },
+          { "id": "ekstrak_wa", "label": "Ekstrak Judul, Tanggal & Waktu via OCR/AI" },
+          { "id": "tampil_draf_wa", "label": "Tampilkan Draf Agenda Hasil OCR WA" },
+          { "id": "konfirm_draf_wa", "label": "Review & Konfirmasi Draf Agenda" },
+          { "id": "cek_edit_berulang", "label": "Mengubah Agenda Berulang?", "shape": "decision" },
+          { "id": "pilih_scope", "label": "Pilih Cakupan Kejadian Ini atau Seluruh Seri" },
+          { "id": "val_schedule", "label": "Validasi Zod & Zona Waktu Asia/Jakarta?", "shape": "decision" },
+          { "id": "tampil_err_sched", "label": "Tampilkan Error Validasi Jadwal" },
+          { "id": "simpan_agenda", "label": "Simpan ScheduleItem & RecurrenceRule" },
+          { "id": "jadwalkan_reminder", "label": "Jadwalkan ReminderJob ke pg-boss" },
+          { "id": "update_kalender", "label": "Perbarui Calendar View & List View" },
+          { "id": "end", "label": "End", "shape": "end" }
+        ],
+        "edges": [
+          { "from": "start", "to": "pilih_sumber" },
+          { "from": "pilih_sumber", "to": "isi_agenda", "label": "Manual" },
+          { "from": "isi_agenda", "to": "cek_edit_berulang" },
+          { "from": "pilih_sumber", "to": "unggah_wa", "label": "OCR Agenda WA" },
+          { "from": "unggah_wa", "to": "ekstrak_wa" },
+          { "from": "ekstrak_wa", "to": "tampil_draf_wa" },
+          { "from": "tampil_draf_wa", "to": "konfirm_draf_wa" },
+          { "from": "konfirm_draf_wa", "to": "cek_edit_berulang" },
+          { "from": "cek_edit_berulang", "to": "pilih_scope", "label": "Ya" },
+          { "from": "pilih_scope", "to": "val_schedule" },
+          { "from": "cek_edit_berulang", "to": "val_schedule", "label": "Tidak" },
+          { "from": "val_schedule", "to": "tampil_err_sched", "label": "Tidak" },
+          { "from": "tampil_err_sched", "to": "end" },
+          { "from": "val_schedule", "to": "simpan_agenda", "label": "Ya" },
+          { "from": "simpan_agenda", "to": "jadwalkan_reminder" },
+          { "from": "jadwalkan_reminder", "to": "update_kalender" },
+          { "from": "update_kalender", "to": "end" }
+        ]
+      },
+      {
+        "id": "uc08-nutrition-water-photo",
+        "title": "Activity Diagram UC-08: Pencatatan Asupan Nutrisi, Air Putih, dan Note Koreksi Foto",
+        "lanes": [
+          {
+            "id": "lane_user",
+            "label": "Pengguna",
+            "nodes": ["start", "pilih_catat", "catat_manual_fav", "catat_air", "unggah_foto_note", "koreksi_draf", "end"]
+          },
+          {
+            "id": "lane_ui",
+            "label": "UI/PWA Client",
+            "nodes": ["tampil_draf_est", "tampil_err_nut", "update_progres_nut"]
+          },
+          {
+            "id": "lane_be",
+            "label": "Backend Nutrition Service",
+            "nodes": ["val_nutrisi", "simpan_meal", "hitung_metrik"]
+          },
+          {
+            "id": "lane_ai",
+            "label": "Layanan AI Vision",
+            "nodes": ["estimasi_foto"]
+          }
+        ],
+        "nodes": [
+          { "id": "start", "label": "Start", "shape": "start" },
+          { "id": "pilih_catat", "label": "Jenis Pencatatan Asupan?", "shape": "decision" },
+          { "id": "catat_manual_fav", "label": "Catat Makanan Manual, Custom Food, atau Favorit" },
+          { "id": "catat_air", "label": "Catat Asupan Air Putih dalam ml" },
+          { "id": "unggah_foto_note", "label": "Unggah Foto Makanan & Isi Note Koreksi" },
+          { "id": "estimasi_foto", "label": "Analisis Foto + Note untuk Estimasi 8 Nutrisi" },
+          { "id": "tampil_draf_est", "label": "Tampilkan Draf Multi-Item Berlabel Estimate" },
+          { "id": "koreksi_draf", "label": "Sesuaikan Porsi / Item & Konfirmasi" },
+          { "id": "val_nutrisi", "label": "Validasi Skema Nutrisi Zod?", "shape": "decision" },
+          { "id": "tampil_err_nut", "label": "Tampilkan Pesan Validasi Nutrisi" },
+          { "id": "simpan_meal", "label": "Simpan MealLog, MealLogItem & Opsional Favorit" },
+          { "id": "hitung_metrik", "label": "Hitung Progres Target Minimum vs Batas Maksimum" },
+          { "id": "update_progres_nut", "label": "Perbarui Dashboard 8 Metrik Nutrisi Harian" },
+          { "id": "end", "label": "End", "shape": "end" }
+        ],
+        "edges": [
+          { "from": "start", "to": "pilih_catat" },
+          { "from": "pilih_catat", "to": "catat_manual_fav", "label": "Manual / Favorit" },
+          { "from": "catat_manual_fav", "to": "val_nutrisi" },
+          { "from": "pilih_catat", "to": "catat_air", "label": "Air Putih" },
+          { "from": "catat_air", "to": "val_nutrisi" },
+          { "from": "pilih_catat", "to": "unggah_foto_note", "label": "Foto + Note Koreksi" },
+          { "from": "unggah_foto_note", "to": "estimasi_foto" },
+          { "from": "estimasi_foto", "to": "tampil_draf_est" },
+          { "from": "tampil_draf_est", "to": "koreksi_draf" },
+          { "from": "koreksi_draf", "to": "val_nutrisi" },
+          { "from": "val_nutrisi", "to": "tampil_err_nut", "label": "Tidak" },
+          { "from": "tampil_err_nut", "to": "end" },
+          { "from": "val_nutrisi", "to": "simpan_meal", "label": "Ya" },
+          { "from": "simpan_meal", "to": "hitung_metrik" },
+          { "from": "hitung_metrik", "to": "update_progres_nut" },
+          { "from": "update_progres_nut", "to": "end" }
+        ]
+      },
+      {
+        "id": "uc09-uc10-reminder-settings-export",
+        "title": "Activity Diagram UC-09 & UC-10: Pengingat PWA Web Push, Settings, dan Ekspor CSV/PDF/JSON",
+        "lanes": [
+          {
+            "id": "lane_user",
+            "label": "Pengguna",
+            "nodes": ["start", "pilih_alur", "ubah_settings", "pilih_ekspor", "terima_notif", "unduh_file", "end"]
+          },
+          {
+            "id": "lane_ui",
+            "label": "UI/PWA Client & Service Worker",
+            "nodes": ["tampil_simpan_set", "tampil_push_sw", "tampil_in_app"]
+          },
+          {
+            "id": "lane_be",
+            "label": "Backend Next.js & PgBoss Worker",
+            "nodes": ["simpan_settings", "query_generate", "poll_reminder", "cek_push_hasil", "simpan_fallback", "update_job"]
+          },
+          {
+            "id": "lane_ext",
+            "label": "Browser Push Service",
+            "nodes": ["kirim_web_push"]
+          }
+        ],
+        "nodes": [
+          { "id": "start", "label": "Start", "shape": "start" },
+          { "id": "pilih_alur", "label": "Pemicu Proses?", "shape": "decision" },
+          { "id": "poll_reminder", "label": "Ambil ReminderJob Jatuh Tempo & PushSubscription" },
+          { "id": "kirim_web_push", "label": "Kirim Payload Web Push Terenkripsi" },
+          { "id": "cek_push_hasil", "label": "Pengiriman Web Push Berhasil?", "shape": "decision" },
+          { "id": "tampil_push_sw", "label": "Service Worker Tampilkan Push Notification" },
+          { "id": "simpan_fallback", "label": "Catat Fallback ke InAppNotification" },
+          { "id": "tampil_in_app", "label": "Tampilkan Notifikasi pada Ikon Lonceng UI" },
+          { "id": "terima_notif", "label": "Pengguna Menerima Pengingat" },
+          { "id": "update_job", "label": "Perbarui Status ReminderJob di DB" },
+          { "id": "ubah_settings", "label": "Ubah Profil, Tema, Izin Web Push, atau Toggle AI Eksternal" },
+          { "id": "simpan_settings", "label": "Validasi & Simpan Preferensi Pengguna" },
+          { "id": "tampil_simpan_set", "label": "Tampilkan Konfirmasi Pengaturan Tersimpan" },
+          { "id": "pilih_ekspor", "label": "Pilih Domain, Rentang Tanggal & Format CSV/PDF/JSON" },
+          { "id": "query_generate", "label": "Query Data Terotorisasi & Generate Berkas Ekspor" },
+          { "id": "unduh_file", "label": "Unduh Berkas CSV, PDF, atau JSON" },
+          { "id": "end", "label": "End", "shape": "end" }
+        ],
+        "edges": [
+          { "from": "start", "to": "pilih_alur" },
+          { "from": "pilih_alur", "to": "poll_reminder", "label": "Pengingat Terjadwal UC-09" },
+          { "from": "poll_reminder", "to": "kirim_web_push" },
+          { "from": "kirim_web_push", "to": "cek_push_hasil" },
+          { "from": "cek_push_hasil", "to": "tampil_push_sw", "label": "Ya" },
+          { "from": "tampil_push_sw", "to": "terima_notif" },
+          { "from": "cek_push_hasil", "to": "simpan_fallback", "label": "Gagal" },
+          { "from": "simpan_fallback", "to": "tampil_in_app" },
+          { "from": "tampil_in_app", "to": "terima_notif" },
+          { "from": "terima_notif", "to": "update_job" },
+          { "from": "update_job", "to": "end" },
+          { "from": "pilih_alur", "to": "ubah_settings", "label": "Settings UC-10" },
+          { "from": "ubah_settings", "to": "simpan_settings" },
+          { "from": "simpan_settings", "to": "tampil_simpan_set" },
+          { "from": "tampil_simpan_set", "to": "end" },
+          { "from": "pilih_alur", "to": "pilih_ekspor", "label": "Ekspor Data UC-10" },
+          { "from": "pilih_ekspor", "to": "query_generate" },
+          { "from": "query_generate", "to": "unduh_file" },
+          { "from": "unduh_file", "to": "end" }
+        ]
+      }
+    ]
+  },
+
+  "state": {
+    "title": "PELITA — State Diagrams",
+    "stateDiagrams": [
+      {
+        "id": "reminder-job",
+        "title": "ReminderJob — State Machine",
+        "direction": "TB",
+        "states": [
+          { "id": "pending", "label": "Pending", "note": "Job scheduled, waiting for execution time" },
+          { "id": "processing", "label": "Processing", "note": "PgBoss Worker is processing the job" },
+          { "id": "sent", "label": "Sent", "note": "Notification delivered successfully" },
+          { "id": "failed", "label": "Failed", "note": "Max retries exceeded" },
+          { "id": "expired", "label": "Expired", "note": "Schedule item changed/deleted before dispatch" },
+          { "id": "retrying", "label": "Retrying", "note": "Retrying with exponential backoff" }
+        ],
+        "transitions": [
+          { "from": "[*]", "to": "pending", "label": "Job created (schedule / finance / nutrition)" },
+          { "from": "pending", "to": "processing", "label": "scheduledAt <= now()" },
+          { "from": "pending", "to": "expired", "label": "Schedule item changed / deleted" },
+          { "from": "processing", "to": "sent", "label": "Push succeeded" },
+          { "from": "processing", "to": "retrying", "label": "Push failed (retry < max)" },
+          { "from": "retrying", "to": "processing", "label": "Backoff elapsed" },
+          { "from": "retrying", "to": "failed", "label": "Retries exhausted" },
+          { "from": "sent", "to": "[*]" },
+          { "from": "failed", "to": "[*]" },
+          { "from": "expired", "to": "[*]" }
+        ]
+      },
+      {
+        "id": "schedule-item",
+        "title": "ScheduleItem — State Machine",
+        "direction": "TB",
+        "states": [
+          { "id": "active", "label": "Active" },
+          { "id": "in_progress", "label": "In Progress" },
+          { "id": "completed", "label": "Completed" },
+          { "id": "cancelled", "label": "Cancelled" }
+        ],
+        "transitions": [
+          { "from": "[*]", "to": "active", "label": "Created (type: Task / Event / Deadline)" },
+          { "from": "active", "to": "in_progress", "label": "User starts working (Task)" },
+          { "from": "in_progress", "to": "completed", "label": "User marks as done" },
+          { "from": "active", "to": "completed", "label": "Time passed / mark done" },
+          { "from": "active", "to": "cancelled", "label": "User cancels" },
+          { "from": "in_progress", "to": "cancelled", "label": "User cancels" },
+          { "from": "completed", "to": "[*]" },
+          { "from": "cancelled", "to": "[*]" }
+        ]
+      },
+      {
+        "id": "wallet",
+        "title": "Wallet — State Machine",
+        "direction": "LR",
+        "states": [
+          { "id": "active", "label": "Active", "note": "Available for new transactions" },
+          { "id": "archived", "label": "Archived", "note": "History only — no new transactions allowed" }
+        ],
+        "transitions": [
+          { "from": "[*]", "to": "active", "label": "Wallet created" },
+          { "from": "active", "to": "archived", "label": "User archives wallet" },
+          { "from": "archived", "to": "active", "label": "User reactivates wallet" },
+          { "from": "active", "to": "[*]", "label": "Account deleted (cascade)" }
+        ]
+      }
+    ]
+  },
+
+  "architecture": {
+    "title": "PELITA — Architecture Diagrams",
+    "diagrams": [
+      {
+        "id": "techstack",
+        "title": "Tech Stack & Supporting Components",
+        "mermaid": "flowchart TB\n    subgraph Frontend[\"Frontend Layer — Next.js 16 App Router\"]\n        React[\"React 19 (RSC + Client Components)\"]\n        BaseUI[\"Base UI React (Primitives)\"]\n        Tailwind[\"Tailwind CSS v4 + tailwind-merge\"]\n        Lucide[\"Lucide React Icons\"]\n        PWA[\"PWA — Web Push API\"]\n    end\n\n    subgraph API[\"API Layer — Next.js Route Handlers\"]\n        AuthAPI[\"Auth Routes\\n/api/auth/*\"]\n        FinanceAPI[\"Finance Routes\\n/api/finance/*\"]\n        NutritionAPI[\"Nutrition Routes\\n/api/nutrition/*\"]\n        ScheduleAPI[\"Schedule Routes\\n/api/schedule/*\"]\n        AiChatAPI[\"AI Chat Route\\n/api/ai/chat\"]\n        SettingsAPI[\"Settings & AI Keys\"]\n    end\n\n    subgraph Validation[\"Input Validation — Zod v4\"]\n        ZodSchemas[\"Request Schemas\\n(RegisterSchema, LoginSchema, …)\"]\n    end\n\n    subgraph Auth[\"Auth — Custom Implementation\"]\n        ScryptHash[\"scrypt (Node.js crypto)\"]\n        SessionCookie[\"HttpOnly Cookie Sessions (14d TTL)\"]\n        GoogleOAuth[\"Google OAuth 2.0\"]\n    end\n\n    subgraph ORM[\"Database ORM — Prisma 7\"]\n        PrismaClient[\"Prisma Client (pg driver adapter)\"]\n        PrismaSchema[\"schema.prisma (20 models)\"]\n    end\n\n    subgraph DB[\"Persistence\"]\n        Postgres[(\"PostgreSQL\")]\n    end\n\n    subgraph Worker[\"Background Worker\"]\n        PgBoss[\"pg-boss v10 (Job Queue)\"]\n        WorkerEntry[\"src/worker/index.ts\"]\n    end\n\n    subgraph AI[\"AI Layer — Hybrid\"]\n        Gemini[\"Google Gemini API\\n(2.5 Flash / 2.0 Flash)\"]\n        Ollama[\"Ollama (Local LLM)\"]\n        NLU[\"NLU Engine\\nsrc/app/api/ai/chat\"]\n    end\n\n    subgraph Email[\"Email — Nodemailer\"]\n        SMTP[\"SMTP Transport\\n(Verification & Alerts)\"]\n    end\n\n    Frontend --> API\n    API --> Validation\n    API --> Auth\n    API --> ORM\n    API --> AI\n    Auth --> Email\n    Auth --> ORM\n    ORM --> DB\n    Worker --> DB\n    Worker --> PgBoss\n    AI --> NLU\n    AI --> Gemini\n    AI --> Ollama"
+      },
+      {
+        "id": "api-routes",
+        "title": "API Routes & Domain Boundaries",
+        "mermaid": "flowchart LR\n    Client[\"Client\\n(Browser / PWA)\"]\n\n    subgraph NextJS[\"Next.js 16 App Router\"]\n        subgraph AuthDomain[\"Auth Domain\"]\n            SignIn[\"/api/auth/sign-in\"]\n            Register[\"/api/auth/register\"]\n            VerifyEmail[\"/api/auth/verify-email\"]\n            GoogleCB[\"/api/auth/google/callback\"]\n            SignOut[\"/api/auth/sign-out\"]\n        end\n\n        subgraph FinanceDomain[\"Finance Domain\"]\n            Transactions[\"/api/finance/transactions\"]\n            Wallets[\"/api/finance/wallets\"]\n            Budgets[\"/api/finance/budgets\"]\n            Categories[\"/api/finance/categories\"]\n        end\n\n        subgraph NutritionDomain[\"Nutrition Domain\"]\n            MealLogs[\"/api/nutrition/meal-logs\"]\n            NutritionProfile[\"/api/nutrition/profile\"]\n            CustomFoods[\"/api/nutrition/custom-foods\"]\n        end\n\n        subgraph ScheduleDomain[\"Schedule Domain\"]\n            ScheduleItems[\"/api/schedule/items\"]\n            ScheduleExport[\"/api/schedule/export\"]\n        end\n\n        subgraph AiDomain[\"AI Domain\"]\n            AiChat[\"/api/ai/chat\"]\n            AiSettings[\"/api/ai/settings\"]\n        end\n\n        subgraph NotifDomain[\"Notification Domain\"]\n            PushSubs[\"/api/push/subscribe\"]\n            InAppNotifs[\"/api/notifications\"]\n        end\n    end\n\n    subgraph Data[\"Data Layer\"]\n        PrismaORM[\"Prisma 7 ORM\"]\n        PG[(\"PostgreSQL\")]\n        PgBossQ[\"pg-boss Queue\"]\n    end\n\n    Client --> AuthDomain\n    Client --> FinanceDomain\n    Client --> NutritionDomain\n    Client --> ScheduleDomain\n    Client --> AiDomain\n    Client --> NotifDomain\n\n    AuthDomain --> PrismaORM\n    FinanceDomain --> PrismaORM\n    NutritionDomain --> PrismaORM\n    ScheduleDomain --> PrismaORM\n    AiDomain --> PrismaORM\n    NotifDomain --> PrismaORM\n    PrismaORM --> PG\n    ScheduleDomain --> PgBossQ\n    PgBossQ --> PG"
+      }
+    ]
+  }
+}

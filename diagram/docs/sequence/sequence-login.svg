@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 791.4729999999998 692" width="791.4729999999998" height="692" style="--bg:#18181B;--fg:#FAFAFA;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="cls-inherit" markerWidth="12" markerHeight="10" refX="12" refY="5" orient="auto-start-reverse">
+    <polygon points="0 0.5, 11.5 5, 0 9.5" fill="var(--bg)" stroke="var(--_arrow)" stroke-width="1.5" />
+  </marker>
+  <marker id="cls-composition" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto-start-reverse">
+    <polygon points="5 0.5, 9.5 3.5, 5 6.5, 0.5 3.5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+  <marker id="cls-aggregation" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto-start-reverse">
+    <polygon points="5 0.5, 9.5 3.5, 5 6.5, 0.5 3.5" fill="var(--bg)" stroke="var(--_arrow)" stroke-width="1.4" />
+  </marker>
+  <marker id="cls-arrow" markerWidth="9" markerHeight="7" refX="8.5" refY="3.5" orient="auto-start-reverse">
+    <polyline points="0.5 0.5, 8 3.5, 0.5 6.5" fill="none" stroke="var(--_arrow)" stroke-width="1.4" />
+  </marker>
+  <marker id="cls-arrow-solid" markerWidth="9" markerHeight="7" refX="8.5" refY="3.5" orient="auto-start-reverse">
+    <polygon points="0.5 0.5, 8.5 3.5, 0.5 6.5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="alt" data-label="password valid &amp; email verified">
+  <rect x="30" y="278" width="731.4729999999998" height="364" rx="0" ry="0" fill="none" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="30" y="278" width="196.51" height="18" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="36" y="287" font-size="11" font-weight="600" fill="var(--_text-sec)" dy="3.8499999999999996">alt [password valid &amp; email verified]</text>
+  <line x1="30" y1="514" x2="761.4729999999998" y2="514" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+  <text x="38" y="528" font-size="11" text-anchor="start" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">[wrong password / email not verified]</text>
+</g>
+<line class="lifeline" data-actor="User" x1="80" y1="70" x2="80" y2="662" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="Browser" x1="227.7335" y1="70" x2="227.7335" y2="662" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="AuthAPI" x1="395.41999999999996" y1="70" x2="395.41999999999996" y2="662" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="AuthSvc" x1="549.3979999999999" y1="70" x2="549.3979999999999" y2="662" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="DB" x1="697.4479999999999" y1="70" x2="697.4479999999999" y2="662" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="User" data-to="Browser" data-label="Submit login form (email, password)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="80" y1="90" x2="227.7335" y2="90" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="153.86675" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Submit login form (email, password)</text>
+</g>
+<g class="message" data-from="Browser" data-to="AuthAPI" data-label="POST /api/auth/sign-in" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="227.7335" y1="130" x2="395.41999999999996" y2="130" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="311.57674999999995" y="120" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">POST /api/auth/sign-in</text>
+</g>
+<g class="message" data-from="AuthAPI" data-to="AuthSvc" data-label="login(email, password)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="395.41999999999996" y1="170" x2="549.3979999999999" y2="170" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="472.40899999999993" y="160" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">login(email, password)</text>
+</g>
+<g class="message" data-from="AuthSvc" data-to="DB" data-label="SELECT user WHERE email = ?" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="549.3979999999999" y1="210" x2="697.4479999999999" y2="210" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="623.4229999999999" y="200" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">SELECT user WHERE email = ?</text>
+</g>
+<g class="message" data-from="DB" data-to="AuthSvc" data-label="User row" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="697.4479999999999" y1="250" x2="549.3979999999999" y2="250" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="623.4229999999999" y="240" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">User row</text>
+</g>
+<g class="message" data-from="AuthSvc" data-to="DB" data-label="INSERT user_sessions" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="549.3979999999999" y1="318" x2="697.4479999999999" y2="318" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="623.4229999999999" y="308" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">INSERT user_sessions</text>
+</g>
+<g class="message" data-from="DB" data-to="AuthSvc" data-label="session_id" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="697.4479999999999" y1="358" x2="549.3979999999999" y2="358" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="623.4229999999999" y="348" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">session_id</text>
+</g>
+<g class="message" data-from="AuthSvc" data-to="AuthAPI" data-label="session token" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="549.3979999999999" y1="398" x2="395.41999999999996" y2="398" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="472.40899999999993" y="388" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">session token</text>
+</g>
+<g class="message" data-from="AuthAPI" data-to="Browser" data-label="200 OK + Set-Cookie: session" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="395.41999999999996" y1="438" x2="227.7335" y2="438" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="311.57674999999995" y="428" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">200 OK + Set-Cookie: session</text>
+</g>
+<g class="message" data-from="Browser" data-to="User" data-label="Redirect to Dashboard" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="227.7335" y1="478" x2="80" y2="478" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="153.86675" y="468" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Redirect to Dashboard</text>
+</g>
+<g class="message" data-from="AuthSvc" data-to="AuthAPI" data-label="Error: invalid credentials" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="549.3979999999999" y1="542" x2="395.41999999999996" y2="542" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="472.40899999999993" y="532" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Error: invalid credentials</text>
+</g>
+<g class="message" data-from="AuthAPI" data-to="Browser" data-label="401 Unauthorized" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="395.41999999999996" y1="582" x2="227.7335" y2="582" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="311.57674999999995" y="572" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">401 Unauthorized</text>
+</g>
+<g class="message" data-from="Browser" data-to="User" data-label="Show error message" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="227.7335" y1="622" x2="80" y2="622" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="153.86675" y="612" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Show error message</text>
+</g>
+<g class="actor" data-id="User" data-label="User" data-type="actor">
+  <g transform="translate(62,32) scale(1.5)">
+    <path d="M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+    <path d="M15 10C15 11.6569 13.6569 13 12 13C10.3431 13 9 11.6569 9 10C9 8.34315 10.3431 7 12 7C13.6569 7 15 8.34315 15 10Z" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+    <path d="M5.62842 18.3563C7.08963 17.0398 9.39997 16 12 16C14.6 16 16.9104 17.0398 18.3716 18.3563" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+  </g>
+  <text x="80" y="84" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">User</text>
+</g>
+<g class="actor" data-id="Browser" data-label="Browser (Next.js)" data-type="participant">
+  <rect x="160" y="30" width="135.467" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="227.7335" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">Browser (Next.js)</text>
+</g>
+<g class="actor" data-id="AuthAPI" data-label="Auth API Route" data-type="participant">
+  <rect x="335.467" y="30" width="119.90599999999999" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="395.41999999999996" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">Auth API Route</text>
+</g>
+<g class="actor" data-id="AuthSvc" data-label="AuthService" data-type="participant">
+  <rect x="495.37299999999993" y="30" width="108.05" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="549.3979999999999" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">AuthService</text>
+</g>
+<g class="actor" data-id="DB" data-label="PostgreSQL" data-type="participant">
+  <rect x="643.4229999999999" y="30" width="108.04999999999998" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="697.4479999999999" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">PostgreSQL</text>
+</g>
+</svg>

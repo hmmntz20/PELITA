@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1035.283 2574.11" width="1035.283" height="2574.11" style="--bg:#18181B;--fg:#FAFAFA;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="lane_user" data-label="Pengguna">
+  <rect x="191.0029166666666" y="1841.1829999999998" width="743.3986666666666" height="510.02700000000004" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="191.0029166666666" y="1841.1829999999998" width="743.3986666666666" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="203.0029166666666" y="1855.1829999999998" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Pengguna</text>
+</g>
+<g class="subgraph" data-id="lane_ui" data-label="UI/PWA Client">
+  <rect x="59.04" y="1684.2829999999997" width="905.2029999999999" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="59.04" y="1684.2829999999997" width="905.2029999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="71.03999999999999" y="1698.2829999999997" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">UI/PWA Client</text>
+</g>
+<g class="subgraph" data-id="lane_be" data-label="Backend Finance Service">
+  <rect x="155.8515" y="66" width="550.9822499999999" height="1489.9829999999997" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="155.8515" y="66" width="550.9822499999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="167.8515" y="80" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Backend Finance Service</text>
+</g>
+<g class="subgraph" data-id="lane_ai" data-label="Layanan OCR/AI">
+  <rect x="387.02708333333334" y="2411.21" width="278.46599999999995" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="387.02708333333334" y="2411.21" width="278.46599999999995" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="399.02708333333334" y="2425.21" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Layanan OCR/AI</text>
+</g>
+<polyline class="edge" data-from="isi_manual" data-to="val_zod_dup" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="785.9060833333332,2335.21 785.9060833333332,2514.1099999999997 974.2429999999998,2514.1099999999997 974.2429999999998,48 391.1881666666666,48 391.1881666666665,164.8341666666666" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="unggah_struk" data-to="ekstrak_ocr" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.2600833333332,2335.21 526.2600833333333,2455.21" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ekstrak_ocr" data-to="tampil_draf_ocr" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="526.2600833333333,2492.11 526.2600833333333,2526.11 987.2429999999999,2526.11 987.2429999999999,1666.283 811.3014999999998,1666.283 811.3014999999998,1728.283" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_draf_ocr" data-to="review_ocr" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="811.3014999999998,1765.1829999999998 811.3014999999998,1823.1829999999998 404.89791666666656,1823.1829999999998 404.89791666666656,1885.1829999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="review_ocr" data-to="val_zod_dup" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="404.89791666666656,1922.0829999999999 404.89791666666656,2393.21 48.039999999999964,2393.21 48.039999999999964,48 281.5198333333333,48 281.5198333333332,164.8341666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_zod_dup" data-to="tampil_err_fin" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="281.5198333333333,384.17083333333323 281.5198333333333,451.0049999999999 255.1938333333333,451.0049999999999 255.1938333333333,1597.9829999999997 177.2719166666666,1597.9829999999997 177.2719166666666,1666.2829999999997 197.16149999999996,1666.2829999999997 197.1615,1728.2829999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_err_fin" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="197.1615,1765.1829999999998 197.1615,1825.1829999999998 237.0029166666666,1825.1829999999998 237.0029166666666,1885.1829999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_backdated" data-to="tampil_ringkasan" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="382.10483333333326,893.0658333333332 382.10483333333326,938.6579999999999 324.24074999999993,938.6579999999999 324.24074999999993,1597.9829999999997 422.05224999999996,1597.9829999999997 422.05224999999996,1728.2829999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="buat_notif_budget" data-to="tampil_ringkasan" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="572.0467499999999,1539.9829999999997 572.0467499999999,1666.2829999999997 531.9174999999999,1666.2829999999997 531.9174999999999,1666.2829999999997 571.5907499999998,1666.2829999999997 571.59075,1728.2829999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_anggaran" data-to="tampil_ringkasan" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="449.8490833333332,1329.4788333333331 449.8490833333332,1398.7829999999997 442.2597499999999,1398.7829999999997 442.2597499999998,1597.9829999999997 480.2958749999999,1597.9829999999997 480.2958749999999,1666.2829999999997 496.8214999999999,1666.2829999999997 496.8214999999999,1728.2829999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_ringkasan" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="496.82149999999996,1765.1829999999998 496.82149999999996,1825.1829999999998 237.0029166666666,1825.1829999999998 237.0029166666666,1885.1829999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="start" data-to="pilih_input" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="656.0830833333332,1922.0829999999999 656.0830833333332,1970.083" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_input" data-to="isi_manual" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Input Manual" points="691.4042499999998,2146.688833333333 691.4042499999998,2194.0099999999998 785.9060833333332,2194.0099999999998 785.9060833333332,2298.31" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_input" data-to="unggah_struk" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="OCR Struk" points="620.7619166666665,2146.688833333333 620.7619166666665,2194.0099999999998 526.2600833333332,2194.0099999999998 526.2600833333332,2298.31" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_zod_dup" data-to="simpan_tx" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="391.1881666666666,384.17083333333323 391.1881666666666,451.0049999999999 415.6969999999999,451.0049999999999 415.6969999999999,555.3049999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="simpan_tx" data-to="hitung_saldo" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="415.6969999999999,592.2049999999999 415.6969999999999,640.2049999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="hitung_saldo" data-to="cek_backdated" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="415.6969999999999,677.1049999999999 415.69699999999995,725.1049999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_backdated" data-to="cek_anggaran" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="449.2891666666666,893.0658333333332 449.2891666666666,938.6579999999999 507.1532499999999,938.6579999999999 507.15324999999984,1042.9579999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_anggaran" data-to="buat_notif_budget" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="564.4574166666665,1329.4788333333331 564.4574166666665,1398.7829999999997 572.0467499999999,1398.7829999999997 572.0467499999999,1503.0829999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="val_zod_dup" data-to="tampil_err_fin" data-label="Tidak">
+  <rect x="154.77191666666664" y="1604.9829999999997" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="177.25891666666664" y="1620.1329999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="cek_backdated" data-to="tampil_ringkasan" data-label="Ya">
+  <rect x="406.55224999999996" y="1604.9829999999997" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="421.91124999999994" y="1620.1329999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="cek_anggaran" data-to="tampil_ringkasan" data-label="Tidak">
+  <rect x="457.79587499999997" y="1604.9829999999997" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="480.282875" y="1620.1329999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="pilih_input" data-to="isi_manual" data-label="Input Manual">
+  <rect x="746.9060833333332" y="2225.0099999999998" width="77.05000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="785.4310833333332" y="2240.16" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Input Manual</text>
+</g>
+<g class="edge-label" data-from="pilih_input" data-to="unggah_struk" data-label="OCR Struk">
+  <rect x="492.7600833333332" y="2225.0099999999998" width="66.952" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="526.2360833333332" y="2240.16" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">OCR Struk</text>
+</g>
+<g class="edge-label" data-from="val_zod_dup" data-to="simpan_tx" data-label="Ya">
+  <rect x="400.19699999999995" y="482.0049999999999" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="415.5559999999999" y="497.15499999999986" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="cek_backdated" data-to="cek_anggaran" data-label="Tidak">
+  <rect x="484.6532499999999" y="969.6579999999999" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="507.1402499999999" y="984.8079999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="cek_anggaran" data-to="buat_notif_budget" data-label="Ya">
+  <rect x="556.5467499999999" y="1429.7829999999997" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="571.9057499999999" y="1444.9329999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="node" data-id="start" data-label="●" data-shape="stadium">
+  <rect x="626.0830833333332" y="1885.1829999999998" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="656.0830833333332" y="1903.6329999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">●</text>
+</g>
+<g class="node" data-id="pilih_input" data-label="Metode Input Transaksi?" data-shape="diamond">
+  <polygon points="656.0830833333331,1970.0829999999999 762.046583333333,2076.0465 656.0830833333331,2182.0099999999998 550.1195833333331,2076.0465" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="656.0830833333331" y="2076.0465" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Metode Input Transaksi?</text>
+</g>
+<g class="node" data-id="isi_manual" data-label="Isi Form Income, Expense, atau Refund" data-shape="rectangle">
+  <rect x="653.4105833333332" y="2298.31" width="264.991" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="785.9060833333332" y="2316.7599999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Isi Form Income, Expense, atau Refund</text>
+</g>
+<g class="node" data-id="unggah_struk" data-label="Unggah Foto Struk Belanja" data-shape="rectangle">
+  <rect x="427.10958333333326" y="2298.31" width="198.30099999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.2600833333332" y="2316.7599999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Unggah Foto Struk Belanja</text>
+</g>
+<g class="node" data-id="review_ocr" data-label="Periksa &amp; Konfirmasi Draf OCR" data-shape="rectangle">
+  <rect x="295.0029166666666" y="1885.1829999999998" width="219.78999999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="404.89791666666656" y="1903.6329999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Periksa &amp; Konfirmasi Draf OCR</text>
+</g>
+<g class="node" data-id="end" data-label="◉" data-shape="stadium">
+  <rect x="207.0029166666666" y="1885.1829999999998" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="237.0029166666666" y="1903.6329999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">◉</text>
+</g>
+<g class="node" data-id="tampil_draf_ocr" data-label="Tampilkan Tabel Review Line Items OCR" data-shape="rectangle">
+  <rect x="674.3599999999999" y="1728.2829999999997" width="273.8829999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="811.3014999999998" y="1746.7329999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Tabel Review Line Items OCR</text>
+</g>
+<g class="node" data-id="tampil_err_fin" data-label="Tampilkan Error Validasi / Duplikat" data-shape="rectangle">
+  <rect x="75.03999999999999" y="1728.2829999999997" width="244.24299999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="197.1615" y="1746.7329999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Error Validasi / Duplikat</text>
+</g>
+<g class="node" data-id="tampil_ringkasan" data-label="Tampilkan Bukti &amp; Ringkasan Saldo Terbaru" data-shape="rectangle">
+  <rect x="347.28299999999996" y="1728.2829999999997" width="299.077" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="496.82149999999996" y="1746.7329999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Bukti &amp; Ringkasan Saldo Terbaru</text>
+</g>
+<g class="node" data-id="val_zod_dup" data-label="Validasi Zod, Idempotensi &amp; Bebas Duplikasi?" data-shape="diamond">
+  <polygon points="336.3539999999999,110 500.85649999999987,274.50249999999994 336.3539999999999,439.0049999999999 171.8515,274.50249999999994" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="336.3539999999999" y="274.50249999999994" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Validasi Zod, Idempotensi &amp; Bebas Duplikasi?</text>
+</g>
+<g class="node" data-id="simpan_tx" data-label="Simpan Transaksi &amp; Tautan Refund jika Ada" data-shape="rectangle">
+  <rect x="268.01099999999997" y="555.3049999999998" width="295.37199999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="415.69699999999995" y="573.7549999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Simpan Transaksi &amp; Tautan Refund jika Ada</text>
+</g>
+<g class="node" data-id="hitung_saldo" data-label="Hitung Ulang Saldo Wallet &amp; Net Spending" data-shape="rectangle">
+  <rect x="276.5324999999999" y="640.2049999999999" width="278.32899999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="415.6969999999999" y="658.655" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Hitung Ulang Saldo Wallet &amp; Net Spending</text>
+</g>
+<g class="node" data-id="cek_backdated" data-label="Transaksi Backdated?" data-shape="diamond">
+  <polygon points="415.69699999999995,725.1049999999999 516.4735,825.8814999999998 415.69699999999995,926.6579999999998 314.92049999999995,825.8814999999998" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="415.69699999999995" y="825.8814999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Transaksi Backdated?</text>
+</g>
+<g class="node" data-id="cek_anggaran" data-label="Net Spending Mencapai Ambang 80% atau 100%?" data-shape="diamond">
+  <polygon points="507.15324999999984,1042.9579999999999 679.0657499999998,1214.8704999999998 507.15324999999984,1386.7829999999997 335.24074999999993,1214.8704999999998" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="507.15324999999984" y="1214.8704999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Net Spending Mencapai Ambang 80% atau 100%?</text>
+</g>
+<g class="node" data-id="buat_notif_budget" data-label="Buat Peringatan Anggaran In-App" data-shape="rectangle">
+  <rect x="453.2597499999999" y="1503.0829999999996" width="237.57399999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="572.0467499999999" y="1521.5329999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Buat Peringatan Anggaran In-App</text>
+</g>
+<g class="node" data-id="ekstrak_ocr" data-label="Ekstraksi Item &amp; Nominal via OCR/AI" data-shape="rectangle">
+  <rect x="403.02708333333334" y="2455.21" width="246.46599999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="526.2600833333333" y="2473.66" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Ekstraksi Item &amp; Nominal via OCR/AI</text>
+</g>
+</svg>

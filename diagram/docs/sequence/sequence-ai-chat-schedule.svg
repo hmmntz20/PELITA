@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120.2310000000002 600" width="1120.2310000000002" height="600" style="--bg:#18181B;--fg:#FAFAFA;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="cls-inherit" markerWidth="12" markerHeight="10" refX="12" refY="5" orient="auto-start-reverse">
+    <polygon points="0 0.5, 11.5 5, 0 9.5" fill="var(--bg)" stroke="var(--_arrow)" stroke-width="1.5" />
+  </marker>
+  <marker id="cls-composition" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto-start-reverse">
+    <polygon points="5 0.5, 9.5 3.5, 5 6.5, 0.5 3.5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+  <marker id="cls-aggregation" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto-start-reverse">
+    <polygon points="5 0.5, 9.5 3.5, 5 6.5, 0.5 3.5" fill="var(--bg)" stroke="var(--_arrow)" stroke-width="1.4" />
+  </marker>
+  <marker id="cls-arrow" markerWidth="9" markerHeight="7" refX="8.5" refY="3.5" orient="auto-start-reverse">
+    <polyline points="0.5 0.5, 8 3.5, 0.5 6.5" fill="none" stroke="var(--_arrow)" stroke-width="1.4" />
+  </marker>
+  <marker id="cls-arrow-solid" markerWidth="9" markerHeight="7" refX="8.5" refY="3.5" orient="auto-start-reverse">
+    <polygon points="0.5 0.5, 8.5 3.5, 0.5 6.5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+</defs>
+<line class="lifeline" data-actor="User" x1="70" y1="70" x2="70" y2="570" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="ChatUI" x1="210" y1="70" x2="210" y2="570" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="ChatAPI" x1="373.611" y1="70" x2="373.611" y2="570" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="AIRouter" x1="542.409" y1="70" x2="542.409" y2="570" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="ExtAI" x1="703.797" y1="70" x2="703.797" y2="570" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="SchedSvc" x1="873.336" y1="70" x2="873.336" y2="570" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="DB" x1="1036.2060000000001" y1="70" x2="1036.2060000000001" y2="570" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="User" data-to="ChatUI" data-label="Meeting with supervisor tomorrow 2 PM" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="70" y1="90" x2="210" y2="90" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="140" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Meeting with supervisor tomorrow 2 PM</text>
+</g>
+<g class="message" data-from="ChatUI" data-to="ChatAPI" data-label="POST { message, userId }" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="210" y1="130" x2="373.611" y2="130" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="291.8055" y="120" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">POST { message, userId }</text>
+</g>
+<g class="message" data-from="ChatAPI" data-to="AIRouter" data-label="route(message)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="373.611" y1="170" x2="542.409" y2="170" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="458.01" y="160" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">route(message)</text>
+</g>
+<g class="message" data-from="AIRouter" data-to="ExtAI" data-label="classify &amp; extract intent + entities" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="542.409" y1="210" x2="703.797" y2="210" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="623.1030000000001" y="200" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">classify &amp; extract intent + entities</text>
+</g>
+<g class="message" data-from="ExtAI" data-to="AIRouter" data-label="{ intent: CREATE_SCHEDULE, title, datetime, type }" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="703.797" y1="250" x2="542.409" y2="250" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="623.1030000000001" y="240" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">{ intent: CREATE_SCHEDULE, title, datetime, type }</text>
+</g>
+<g class="message" data-from="AIRouter" data-to="SchedSvc" data-label="createScheduleItem(data, userId)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="542.409" y1="290" x2="873.336" y2="290" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="707.8725" y="280" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">createScheduleItem(data, userId)</text>
+</g>
+<g class="message" data-from="SchedSvc" data-to="DB" data-label="INSERT schedule_items + reminder_jobs" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="873.336" y1="330" x2="1036.2060000000001" y2="330" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="954.7710000000001" y="320" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">INSERT schedule_items + reminder_jobs</text>
+</g>
+<g class="message" data-from="DB" data-to="SchedSvc" data-label="schedule_item" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="1036.2060000000001" y1="370" x2="873.336" y2="370" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="954.7710000000001" y="360" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">schedule_item</text>
+</g>
+<g class="message" data-from="SchedSvc" data-to="AIRouter" data-label="saved item" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="873.336" y1="410" x2="542.409" y2="410" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="707.8725" y="400" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">saved item</text>
+</g>
+<g class="message" data-from="AIRouter" data-to="ChatAPI" data-label="Noted — saved to Schedule" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="542.409" y1="450" x2="373.611" y2="450" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="458.01" y="440" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Noted — saved to Schedule</text>
+</g>
+<g class="message" data-from="ChatAPI" data-to="ChatUI" data-label="AI response text" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="373.611" y1="490" x2="210" y2="490" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="291.8055" y="480" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">AI response text</text>
+</g>
+<g class="message" data-from="ChatUI" data-to="User" data-label="Show confirmation card" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="210" y1="530" x2="70" y2="530" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="140" y="520" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Show confirmation card</text>
+</g>
+<g class="actor" data-id="User" data-label="User" data-type="actor">
+  <g transform="translate(52,32) scale(1.5)">
+    <path d="M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+    <path d="M15 10C15 11.6569 13.6569 13 12 13C10.3431 13 9 11.6569 9 10C9 8.34315 10.3431 7 12 7C13.6569 7 15 8.34315 15 10Z" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+    <path d="M5.62842 18.3563C7.08963 17.0398 9.39997 16 12 16C14.6 16 16.9104 17.0398 18.3716 18.3563" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+  </g>
+  <text x="70" y="84" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">User</text>
+</g>
+<g class="actor" data-id="ChatUI" data-label="AI Chat Panel" data-type="participant">
+  <rect x="154.493" y="30" width="111.01400000000001" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="210" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">AI Chat Panel</text>
+</g>
+<g class="actor" data-id="ChatAPI" data-label="POST /api/ai/chat" data-type="participant">
+  <rect x="305.507" y="30" width="136.208" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="373.611" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">POST /api/ai/chat</text>
+</g>
+<g class="actor" data-id="AIRouter" data-label="AI Intent Router" data-type="participant">
+  <rect x="481.715" y="30" width="121.38800000000002" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="542.409" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">AI Intent Router</text>
+</g>
+<g class="actor" data-id="ExtAI" data-label="External AI API" data-type="participant">
+  <rect x="643.1030000000001" y="30" width="121.388" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="703.797" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">External AI API</text>
+</g>
+<g class="actor" data-id="SchedSvc" data-label="ScheduleService" data-type="participant">
+  <rect x="804.491" y="30" width="137.69" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="873.336" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">ScheduleService</text>
+</g>
+<g class="actor" data-id="DB" data-label="PostgreSQL" data-type="participant">
+  <rect x="982.1810000000002" y="30" width="108.04999999999998" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1036.2060000000001" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">PostgreSQL</text>
+</g>
+</svg>

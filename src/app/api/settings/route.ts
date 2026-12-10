@@ -6,7 +6,6 @@ import {
   ensureUserSettingsTable,
   getOrCreateUserSettings,
   setGoogleConnectionByEmail,
-  ExternalApiKeyItem,
 } from "@/lib/settings-auth-store";
 
 export async function GET(req: NextRequest) {
@@ -28,7 +27,6 @@ export async function PUT(req: NextRequest) {
   try {
     await ensureUserSettingsTable();
     const body = await req.json();
-
     const current = await getOrCreateUserSettings(body.email);
 
     if (typeof body.toggleGoogle === "boolean") {
@@ -43,63 +41,25 @@ export async function PUT(req: NextRequest) {
       String(body.displayName ?? current.displayName).trim() || "Hamam";
     const timezone = String(body.timezone ?? current.timezone).trim();
     const timeFormat = body.timeFormat === "12h" ? "12h" : "24h";
-    const aiMode = body.aiMode === "custom" ? "custom" : "builtin";
-    const activeKeyId =
-      body.activeKeyId !== undefined ? body.activeKeyId : current.activeKeyId;
-    const externalKeys: ExternalApiKeyItem[] = Array.isArray(body.externalKeys)
-      ? body.externalKeys
-      : current.externalKeys;
-
-    // Cari key eksternal yang sedang aktif (jika ada) untuk kompatibilitas kolom tunggal
-    const activeExternal =
-      externalKeys.find(
-        (k) => k.id === activeKeyId && k.status === "connected"
-      ) || externalKeys.find((k) => k.status === "connected");
-
-    const activeProvider = String(
-      activeExternal?.provider || body.activeProvider || current.activeProvider
-    ).trim();
-    const activeModel = String(
-      activeExternal?.selectedModel || body.activeModel || current.activeModel
-    ).trim();
-    const apiKey = String(
-      activeExternal?.apiKey || body.apiKey || current.apiKey
-    ).trim();
-    const autoSwitchOptimalAi = Boolean(
-      body.autoSwitchOptimalAi ??
-        body.autoSwitchOnTokenOut ??
-        current.autoSwitchOptimalAi
-    );
-    const fallbackModelName = String(
-      body.fallbackModelName ?? current.fallbackModelName
-    ).trim();
+    const aiProvider =
+      body.aiProvider === "local"
+        ? "local"
+        : body.aiProvider === "openrouter"
+        ? "openrouter"
+        : current.aiProvider;
 
     await prisma.$executeRawUnsafe(
       `UPDATE pelita_user_settings
        SET display_name = $1,
            timezone = $2,
            time_format = $3,
-           ai_mode = $4,
-           active_key_id = $5,
-           external_keys_json = $6::jsonb,
-           active_provider = $7,
-           active_model = $8,
-           api_key = $9,
-           auto_switch_on_token_out = $10,
-           fallback_model_name = $11,
+           ai_provider = $4,
            updated_at = NOW()
-       WHERE LOWER(email) = $12;`,
+       WHERE LOWER(email) = $5;`,
       displayName,
       timezone,
       timeFormat,
-      aiMode,
-      activeKeyId,
-      JSON.stringify(externalKeys),
-      activeProvider,
-      activeModel,
-      apiKey,
-      autoSwitchOptimalAi,
-      fallbackModelName,
+      aiProvider,
       current.email.toLowerCase()
     );
 
@@ -108,7 +68,7 @@ export async function PUT(req: NextRequest) {
       data: {
         username: displayName.slice(0, 100),
         timezone: timezone.slice(0, 64),
-        allow_external_ai: aiMode === "custom",
+        allow_external_ai: aiProvider === "openrouter",
       },
     });
 
@@ -131,6 +91,13 @@ export async function PATCH(req: NextRequest) {
     const currentPassword = String(body.currentPassword || "");
     const newPassword = String(body.newPassword || "");
 
+    if (!currentPassword) {
+      return NextResponse.json(
+        { error: "Current local password is required." },
+        { status: 400 }
+      );
+    }
+
     if (
       newPassword.length < 8 ||
       !/[A-Za-z]/.test(newPassword) ||
@@ -150,44 +117,28 @@ export async function PATCH(req: NextRequest) {
       where: { email: current.email.toLowerCase() },
     });
 
-    if (!dbUser) {
+    if (
+      dbUser?.password_hash &&
+      !(await verifyPassword(currentPassword, dbUser.password_hash))
+    ) {
       return NextResponse.json(
-        { error: "User account not found." },
-        { status: 404 }
+        { error: "Current local password is incorrect." },
+        { status: 400 }
       );
     }
 
-    if (dbUser.password_hash) {
-      if (!currentPassword) {
-        return NextResponse.json(
-          { error: "Current local password is required." },
-          { status: 400 }
-        );
-      }
-      const isValid = verifyPassword(currentPassword, dbUser.password_hash);
-      if (!isValid) {
-        return NextResponse.json(
-          { error: "Current local password is incorrect." },
-          { status: 400 }
-        );
-      }
+    const newHash = await hashPassword(newPassword);
+
+    if (dbUser) {
+      await prisma.users.update({
+        where: { id: dbUser.id },
+        data: { password_hash: newHash },
+      });
     }
-
-    const newScryptHash = hashPassword(newPassword);
-
-    await prisma.users.update({
-      where: { id: dbUser.id },
-      data: {
-        password_hash: newScryptHash,
-        auth_method: "LOCAL",
-        email_verified: true,
-      },
-    });
 
     await prisma.$executeRawUnsafe(
       `UPDATE pelita_user_settings
-       SET local_connected = TRUE,
-           updated_at = NOW()
+       SET local_connected = TRUE, updated_at = NOW()
        WHERE LOWER(email) = $1;`,
       current.email.toLowerCase()
     );
@@ -195,8 +146,7 @@ export async function PATCH(req: NextRequest) {
     const updated = await getOrCreateUserSettings(current.email);
     return NextResponse.json(
       {
-        message:
-          "Local account password updated! You can sign in with this password or continue using Google.",
+        message: "Local account password updated successfully.",
         settings: updated,
       },
       { status: 200 }

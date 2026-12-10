@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1181.8985 1515.635" width="1181.8985" height="1515.635" style="--bg:#18181B;--fg:#FAFAFA;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="lane_user" data-label="Pengguna">
+  <rect x="48" y="90" width="915.4044999999999" height="522.624" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="48" y="90" width="915.4044999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="60" y="104" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Pengguna</text>
+</g>
+<g class="subgraph" data-id="lane_ui" data-label="UI/PWA Client">
+  <rect x="178.20600000000013" y="1328.735" width="908.1669999999999" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="178.20600000000013" y="1328.735" width="908.1669999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="190.20600000000013" y="1342.735" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">UI/PWA Client</text>
+</g>
+<g class="subgraph" data-id="lane_be" data-label="Backend Nutrition Service">
+  <rect x="644.40975" y="672.624" width="409.4525" height="527.8109999999999" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="644.40975" y="672.624" width="409.4525" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="656.40975" y="686.624" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Backend Nutrition Service</text>
+</g>
+<g class="subgraph" data-id="lane_ai" data-label="Layanan AI Vision">
+  <rect x="82.58337500000016" y="1171.8349999999998" width="325.1489999999999" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="82.58337500000016" y="1171.8349999999998" width="325.1489999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="94.58337500000016" y="1185.8349999999998" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Layanan AI Vision</text>
+</g>
+<polyline class="edge" data-from="catat_manual_fav" data-to="val_nutrisi" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="531.1804999999999,596.6239999999999 531.1804999999999,656.624 775.26525,656.624 775.26525,716.624" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="catat_air" data-to="val_nutrisi" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="836.3979999999999,596.6239999999999 836.3979999999999,656.624 775.26525,656.624 775.26525,716.624" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="unggah_foto_note" data-to="estimasi_foto" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="203.16449999999998,596.624 203.16449999999998,1153.8349999999998 245.1578750000001,1153.8349999999998 245.1578750000001,1215.8349999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="estimasi_foto" data-to="tampil_draf_est" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="245.1578750000001,1252.735 245.1578750000001,1310.735 338.9280000000001,1310.735 338.9280000000001,1372.735" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_draf_est" data-to="koreksi_draf" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="338.9280000000001,1409.635 338.9280000000001,1467.635 1133.8585,1467.635 1133.8585,48 352.32899999999995,48 352.32899999999995,134" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="koreksi_draf" data-to="val_nutrisi" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="352.32899999999995,170.9 352.32899999999995,656.624 775.26525,656.624 775.26525,716.624" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_nutrisi" data-to="tampil_err_nut" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="736.9800833333334,908.0498333333334 736.9800833333334,958.335 684.06625,958.335 684.0662500000001,1242.435 628.5845,1242.435 628.5845,1372.735" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_err_nut" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="628.5845,1409.635 628.5845,1455.635 1120.8585,1455.635 1120.8585,60 610.8209999999999,60 610.8209999999999,134" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="hitung_metrik" data-to="update_progres_nut" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="866.46425,1184.435 866.46425,1310.735 870.1692499999999,1310.735 870.1692499999999,1310.735 921.946,1310.735 921.946,1372.735" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="update_progres_nut" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="921.946,1409.635 921.946,1443.635 1107.8585,1443.635 1107.8585,72 630.8209999999999,72 630.8209999999999,134" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="start" data-to="pilih_catat" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="532.8209999999999,170.9 532.8209999999999,218.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_catat" data-to="catat_manual_fav" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Manual / Favorit" points="532.8209999999999,443.424 532.8209999999999,455.424 531.1804999999999,455.424 531.1804999999999,559.7239999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_catat" data-to="catat_air" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Air Putih" points="588.952,387.2929999999999 588.952,455.424 836.3979999999999,455.424 836.3979999999999,559.7239999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_catat" data-to="unggah_foto_note" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Foto + Note Koreksi" points="476.68999999999994,387.293 476.68999999999994,455.424 203.16449999999998,455.424 203.16449999999998,559.7239999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_nutrisi" data-to="simpan_meal" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="813.5504166666667,908.0498333333334 813.5504166666667,958.335 866.46425,958.335 866.46425,1062.635" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="simpan_meal" data-to="hitung_metrik" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="866.46425,1099.5349999999999 866.46425,1147.5349999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="val_nutrisi" data-to="tampil_err_nut" data-label="Tidak">
+  <rect x="606.0845" y="1249.435" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="628.5715" y="1264.585" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="pilih_catat" data-to="catat_manual_fav" data-label="Manual / Favorit">
+  <rect x="484.18049999999994" y="486.424" width="93.68200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="531.0215" y="501.57399999999996" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Manual / Favorit</text>
+</g>
+<g class="edge-label" data-from="pilih_catat" data-to="catat_air" data-label="Air Putih">
+  <rect x="807.3979999999999" y="486.424" width="57.44800000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="836.122" y="501.57399999999996" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Air Putih</text>
+</g>
+<g class="edge-label" data-from="pilih_catat" data-to="unggah_foto_note" data-label="Foto + Note Koreksi">
+  <rect x="148.16449999999998" y="486.424" width="109.72000000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="203.0245" y="501.57399999999996" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Foto + Note Koreksi</text>
+</g>
+<g class="edge-label" data-from="val_nutrisi" data-to="simpan_meal" data-label="Ya">
+  <rect x="850.96425" y="989.3349999999999" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="866.32325" y="1004.4849999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="node" data-id="start" data-label="●" data-shape="stadium">
+  <rect x="502.8209999999999" y="134" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="532.8209999999999" y="152.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">●</text>
+</g>
+<g class="node" data-id="pilih_catat" data-label="Jenis Pencatatan Asupan?" data-shape="diamond">
+  <polygon points="532.8209999999999,218.89999999999998 645.0829999999999,331.162 532.8209999999999,443.424 420.5589999999999,331.162" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="532.8209999999999" y="331.162" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Jenis Pencatatan Asupan?</text>
+</g>
+<g class="node" data-id="catat_manual_fav" data-label="Catat Makanan Manual, Custom Food, atau Favorit" data-shape="rectangle">
+  <rect x="364.96950000000004" y="559.7239999999999" width="332.42199999999985" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="531.1804999999999" y="578.174" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Catat Makanan Manual, Custom Food, atau Favorit</text>
+</g>
+<g class="node" data-id="catat_air" data-label="Catat Asupan Air Putih dalam ml" data-shape="rectangle">
+  <rect x="725.3915" y="559.7239999999999" width="222.01299999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="836.3979999999999" y="578.174" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Catat Asupan Air Putih dalam ml</text>
+</g>
+<g class="node" data-id="unggah_foto_note" data-label="Unggah Foto Makanan &amp; Isi Note Koreksi" data-shape="rectangle">
+  <rect x="64" y="559.7239999999999" width="278.32899999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="203.16449999999998" y="578.174" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Unggah Foto Makanan &amp; Isi Note Koreksi</text>
+</g>
+<g class="node" data-id="koreksi_draf" data-label="Sesuaikan Porsi / Item &amp; Konfirmasi" data-shape="rectangle">
+  <rect x="229.837" y="134" width="244.98399999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="352.32899999999995" y="152.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Sesuaikan Porsi / Item &amp; Konfirmasi</text>
+</g>
+<g class="node" data-id="end" data-label="◉" data-shape="stadium">
+  <rect x="590.8209999999999" y="134" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="620.8209999999999" y="152.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">◉</text>
+</g>
+<g class="node" data-id="tampil_draf_est" data-label="Tampilkan Draf Multi-Item Berlabel Estimate" data-shape="rectangle">
+  <rect x="194.20600000000013" y="1372.735" width="289.44399999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="338.9280000000001" y="1391.185" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Draf Multi-Item Berlabel Estimate</text>
+</g>
+<g class="node" data-id="tampil_err_nut" data-label="Tampilkan Pesan Validasi Nutrisi" data-shape="rectangle">
+  <rect x="511.6500000000001" y="1372.735" width="233.86899999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="628.5845" y="1391.185" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Pesan Validasi Nutrisi</text>
+</g>
+<g class="node" data-id="update_progres_nut" data-label="Perbarui Dashboard 8 Metrik Nutrisi Harian" data-shape="rectangle">
+  <rect x="773.519" y="1372.735" width="296.854" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="921.946" y="1391.185" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Perbarui Dashboard 8 Metrik Nutrisi Harian</text>
+</g>
+<g class="node" data-id="val_nutrisi" data-label="Validasi Skema Nutrisi Zod?" data-shape="diamond">
+  <polygon points="775.26525,716.624 890.12075,831.4795 775.26525,946.335 660.40975,831.4795" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="775.26525" y="831.4795" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Validasi Skema Nutrisi Zod?</text>
+</g>
+<g class="node" data-id="simpan_meal" data-label="Simpan MealLog, MealLogItem &amp; Opsional Favorit" data-shape="rectangle">
+  <rect x="702.1057500000002" y="1062.635" width="328.7169999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="866.4642500000001" y="1081.085" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Simpan MealLog, MealLogItem &amp; Opsional Favorit</text>
+</g>
+<g class="node" data-id="hitung_metrik" data-label="Hitung Progres Target Minimum vs Batas Maksimum" data-shape="rectangle">
+  <rect x="695.0662500000001" y="1147.5349999999999" width="342.796" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="866.4642500000001" y="1165.985" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Hitung Progres Target Minimum vs Batas Maksimum</text>
+</g>
+<g class="node" data-id="estimasi_foto" data-label="Analisis Foto + Note untuk Estimasi 8 Nutrisi" data-shape="rectangle">
+  <rect x="98.58337500000016" y="1215.8349999999998" width="293.1489999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="245.1578750000001" y="1234.2849999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Analisis Foto + Note untuk Estimasi 8 Nutrisi</text>
+</g>
+</svg>

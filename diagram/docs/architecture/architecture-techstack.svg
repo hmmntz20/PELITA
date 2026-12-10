@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2125.4734166666667 820.3000000000001" width="2125.4734166666667" height="820.3000000000001" style="--bg:#FFFFFF;--fg:#27272A;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="Frontend" data-label="Frontend Layer — Next.js 16 App Router">
+  <rect x="503.0003333333332" y="48" width="1131.0589999999997" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="503.0003333333332" y="48" width="1131.0589999999997" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="515.0003333333332" y="62" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Frontend Layer — Next.js 16 App Router</text>
+</g>
+<g class="subgraph" data-id="API" data-label="API Layer — Next.js Route Handlers">
+  <rect x="588.0673333333331" y="192.9" width="960.925" height="113.80000000000001" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="588.0673333333331" y="192.9" width="960.925" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="600.0673333333331" y="206.9" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">API Layer — Next.js Route Handlers</text>
+</g>
+<g class="subgraph" data-id="Validation" data-label="Input Validation — Zod v4">
+  <rect x="48" y="330.70000000000005" width="278.46599999999995" height="113.80000000000001" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="48" y="330.70000000000005" width="278.46599999999995" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="60" y="344.70000000000005" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Input Validation — Zod v4</text>
+</g>
+<g class="subgraph" data-id="Auth" data-label="Auth — Custom Implementation">
+  <rect x="354.4659999999999" y="354.70000000000005" width="654.0039999999999" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="354.4659999999999" y="354.70000000000005" width="654.0039999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="366.4659999999999" y="368.70000000000005" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Auth — Custom Implementation</text>
+</g>
+<g class="subgraph" data-id="ORM" data-label="Database ORM — Prisma 7">
+  <rect x="1129.4543333333331" y="516.5000000000001" width="489.2059999999999" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="1129.4543333333331" y="516.5000000000001" width="489.2059999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1141.4543333333331" y="530.5000000000001" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Database ORM — Prisma 7</text>
+</g>
+<g class="subgraph" data-id="DB" data-label="Persistence">
+  <rect x="1092.1708333333331" y="661.4000000000001" width="148.04999999999998" height="110.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="1092.1708333333331" y="661.4000000000001" width="148.04999999999998" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1104.1708333333331" y="675.4000000000001" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Persistence</text>
+</g>
+<g class="subgraph" data-id="Worker" data-label="Background Worker">
+  <rect x="698.2043333333331" y="516.5000000000001" width="403.25" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="698.2043333333331" y="516.5000000000001" width="403.25" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="710.2043333333331" y="530.5000000000001" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Background Worker</text>
+</g>
+<g class="subgraph" data-id="AI" data-label="AI Layer — Hybrid">
+  <rect x="1515.3534166666666" y="354.70000000000005" width="562.12" height="113.80000000000001" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="1515.3534166666666" y="354.70000000000005" width="562.12" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="1527.3534166666666" y="368.70000000000005" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">AI Layer — Hybrid</text>
+</g>
+<g class="subgraph" data-id="Email" data-label="Email — Nodemailer">
+  <rect x="474.7303333333332" y="499.6" width="195.474" height="113.80000000000001" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="474.7303333333332" y="499.6" width="195.474" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="486.7303333333332" y="513.6" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Email — Nodemailer</text>
+</g>
+<polyline class="edge" data-from="Frontend" data-to="API" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1068.529833333333,144.9 1068.529833333333,192.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="Validation" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="780.2523333333331,306.70000000000005 780.2523333333331,318.70000000000005 187.23299999999998,318.70000000000005 187.23299999999998,330.70000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="Auth" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="972.4373333333331,306.70000000000005 972.4373333333331,342.70000000000005 681.4679999999998,342.70000000000005 681.4679999999998,354.70000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="ORM" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1164.622333333333,306.70000000000005 1164.622333333333,492.5000000000001 1455.5916666666665,492.5000000000001 1455.5916666666665,516.5000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="API" data-to="AI" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1356.807333333333,306.70000000000005 1356.807333333333,342.70000000000005 1599.0149166666665,342.70000000000005 1599.0149166666665,354.70000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Auth" data-to="Email" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="572.4673333333332,451.6 572.4673333333332,499.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Auth" data-to="ORM" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="790.4686666666664,451.6 790.4686666666664,504.5000000000001 1292.5229999999997,504.5000000000001 1292.5229999999997,516.5000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ORM" data-to="DB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1374.057333333333,613.4000000000001 1374.057333333333,649.4000000000001 1190.870833333333,649.4000000000001 1190.870833333333,661.4000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Worker" data-to="DB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="820.3153333333331,613.4000000000001 820.3153333333331,649.4000000000001 1141.520833333333,649.4000000000001 1141.520833333333,661.4000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Worker" data-to="PgBoss" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="108.11099999999999,0 108.11099999999999,35.549999999999955" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="NLU" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="275.873,0 275.873,32" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="Gemini" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="463.2715,0 463.2715,32" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="Ollama" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="93.66149999999999,0 93.66149999999999,32" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="React" data-label="React 19 (RSC + Client Components)" data-shape="rectangle">
+  <rect x="779.3873333333331" y="92" width="244.24299999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="901.5088333333331" y="110.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">React 19 (RSC + Client Components)</text>
+</g>
+<g class="node" data-id="BaseUI" data-label="Base UI React (Primitives)" data-shape="rectangle">
+  <rect x="1051.630333333333" y="92" width="190.891" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1147.075833333333" y="110.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Base UI React (Primitives)</text>
+</g>
+<g class="node" data-id="Tailwind" data-label="Tailwind CSS v4 + tailwind-merge" data-shape="rectangle">
+  <rect x="519.0003333333332" y="92" width="232.38699999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="635.1938333333331" y="110.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tailwind CSS v4 + tailwind-merge</text>
+</g>
+<g class="node" data-id="Lucide" data-label="Lucide React Icons" data-shape="rectangle">
+  <rect x="1270.521333333333" y="92" width="154.582" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1347.8123333333328" y="110.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Lucide React Icons</text>
+</g>
+<g class="node" data-id="PWA" data-label="PWA — Web Push API" data-shape="rectangle">
+  <rect x="1453.103333333333" y="92" width="164.956" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1535.581333333333" y="110.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">PWA — Web Push API</text>
+</g>
+<g class="node" data-id="AuthAPI" data-label="Auth Routes
+/api/auth/*" data-shape="rectangle">
+  <rect x="766.6423333333331" y="241.125" width="112.345" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="822.8148333333331" y="268.025" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="822.8148333333331" dy="-3.9000000000000012">Auth Routes</tspan><tspan x="822.8148333333331" dy="16.900000000000002">/api/auth/*</tspan></text>
+</g>
+<g class="node" data-id="FinanceAPI" data-label="Finance Routes
+/api/finance/*" data-shape="rectangle">
+  <rect x="1081.418333333333" y="241.125" width="134.575" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1148.705833333333" y="268.025" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1148.705833333333" dy="-3.9000000000000012">Finance Routes</tspan><tspan x="1148.705833333333" dy="16.900000000000002">/api/finance/*</tspan></text>
+</g>
+<g class="node" data-id="NutritionAPI" data-label="Nutrition Routes
+/api/nutrition/*" data-shape="rectangle">
+  <rect x="604.0673333333331" y="241.125" width="134.575" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="671.3548333333331" y="268.025" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="671.3548333333331" dy="-3.9000000000000012">Nutrition Routes</tspan><tspan x="671.3548333333331" dy="16.900000000000002">/api/nutrition/*</tspan></text>
+</g>
+<g class="node" data-id="ScheduleAPI" data-label="Schedule Routes
+/api/schedule/*" data-shape="rectangle">
+  <rect x="1243.9933333333329" y="241.125" width="141.985" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1314.985833333333" y="268.025" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1314.985833333333" dy="-3.9000000000000012">Schedule Routes</tspan><tspan x="1314.985833333333" dy="16.900000000000002">/api/schedule/*</tspan></text>
+</g>
+<g class="node" data-id="AiChatAPI" data-label="AI Chat Route
+/api/ai/chat" data-shape="rectangle">
+  <rect x="1413.978333333333" y="241.125" width="119.01400000000001" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1473.485333333333" y="268.025" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1473.485333333333" dy="-3.9000000000000012">AI Chat Route</tspan><tspan x="1473.485333333333" dy="16.900000000000002">/api/ai/chat</tspan></text>
+</g>
+<g class="node" data-id="SettingsAPI" data-label="Settings &amp; AI Keys" data-shape="rectangle">
+  <rect x="906.987333333333" y="241.125" width="146.43099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="980.202833333333" y="259.575" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Settings &amp; AI Keys</text>
+</g>
+<g class="node" data-id="ZodSchemas" data-label="Request Schemas
+(RegisterSchema, LoginSchema, …)" data-shape="rectangle">
+  <rect x="64" y="386.70000000000005" width="246.46599999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="187.23299999999998" y="413.6" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="187.23299999999998" dy="-3.9000000000000012">Request Schemas</tspan><tspan x="187.23299999999998" dy="16.900000000000002">(RegisterSchema, LoginSchema, …)</tspan></text>
+</g>
+<g class="node" data-id="ScryptHash" data-label="scrypt (Node.js crypto)" data-shape="rectangle">
+  <rect x="539.7099999999998" y="386.70000000000005" width="175.32999999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="627.3749999999998" y="405.15000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">scrypt (Node.js crypto)</text>
+</g>
+<g class="node" data-id="SessionCookie" data-label="HttpOnly Cookie Sessions (14d TTL)" data-shape="rectangle">
+  <rect x="743.0399999999998" y="386.70000000000005" width="249.42999999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="867.7549999999999" y="405.15000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">HttpOnly Cookie Sessions (14d TTL)</text>
+</g>
+<g class="node" data-id="GoogleOAuth" data-label="Google OAuth 2.0" data-shape="rectangle">
+  <rect x="370.4659999999999" y="386.70000000000005" width="141.244" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="441.0879999999999" y="405.15000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Google OAuth 2.0</text>
+</g>
+<g class="node" data-id="PrismaClient" data-label="Prisma Client (pg driver adapter)" data-shape="rectangle">
+  <rect x="1145.4543333333331" y="552.0500000000001" width="230.164" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1260.536333333333" y="570.5000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Prisma Client (pg driver adapter)</text>
+</g>
+<g class="node" data-id="PrismaSchema" data-label="schema.prisma (20 models)" data-shape="rectangle">
+  <rect x="1403.618333333333" y="552.0500000000001" width="199.04199999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1503.139333333333" y="570.5000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">schema.prisma (20 models)</text>
+</g>
+<g class="node" data-id="Postgres" data-label="PostgreSQL" data-shape="cylinder">
+  <rect x="1108.1708333333331" y="712.4000000000001" width="116.04999999999998" height="36.900000000000006" fill="var(--_node-fill)" stroke="none" />
+  <line x1="1108.1708333333331" y1="712.4000000000001" x2="1108.1708333333331" y2="749.3000000000001" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <line x1="1224.220833333333" y1="712.4000000000001" x2="1224.220833333333" y2="749.3000000000001" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <ellipse cx="1166.1958333333332" cy="749.3000000000001" rx="58.02499999999999" ry="7" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <ellipse cx="1166.1958333333332" cy="712.4000000000001" rx="58.02499999999999" ry="7" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1166.1958333333332" y="730.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">PostgreSQL</text>
+</g>
+<g class="node" data-id="PgBoss" data-label="pg-boss v10 (Job Queue)" data-shape="rectangle">
+  <rect x="714.2043333333331" y="552.0500000000001" width="184.22199999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="806.3153333333331" y="570.5000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">pg-boss v10 (Job Queue)</text>
+</g>
+<g class="node" data-id="WorkerEntry" data-label="src/worker/index.ts" data-shape="rectangle">
+  <rect x="926.4263333333331" y="552.0500000000001" width="159.02800000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1005.9403333333331" y="570.5000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">src/worker/index.ts</text>
+</g>
+<g class="node" data-id="Gemini" data-label="Google Gemini API
+(2.5 Flash / 2.0 Flash)" data-shape="rectangle">
+  <rect x="1895.7764166666666" y="386.70000000000005" width="165.697" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1978.6249166666666" y="413.6" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1978.6249166666666" dy="-3.9000000000000012">Google Gemini API</tspan><tspan x="1978.6249166666666" dy="16.900000000000002">(2.5 Flash / 2.0 Flash)</tspan></text>
+</g>
+<g class="node" data-id="Ollama" data-label="Ollama (Local LLM)" data-shape="rectangle">
+  <rect x="1531.3534166666666" y="386.70000000000005" width="155.32299999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1609.0149166666665" y="405.15000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Ollama (Local LLM)</text>
+</g>
+<g class="node" data-id="NLU" data-label="NLU Engine
+src/app/api/ai/chat" data-shape="rectangle">
+  <rect x="1714.6764166666667" y="386.70000000000005" width="153.10000000000002" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1791.2264166666666" y="413.6" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1791.2264166666666" dy="-3.9000000000000012">NLU Engine</tspan><tspan x="1791.2264166666666" dy="16.900000000000002">src/app/api/ai/chat</tspan></text>
+</g>
+<g class="node" data-id="SMTP" data-label="SMTP Transport
+(Verification &amp; Alerts)" data-shape="rectangle">
+  <rect x="490.7303333333332" y="552.0500000000001" width="163.474" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="572.4673333333332" y="578.95" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="572.4673333333332" dy="-3.9000000000000012">SMTP Transport</tspan><tspan x="572.4673333333332" dy="16.900000000000002">(Verification &amp; Alerts)</tspan></text>
+</g>
+</svg>

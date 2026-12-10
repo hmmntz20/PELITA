@@ -15,6 +15,7 @@ export interface ChatMessageRecord {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   cardsJson: any[];
   engineUsed?: string | null;
+  responseDurationMs?: number | null;
   createdAt: string;
 }
 
@@ -32,8 +33,14 @@ export async function ensureChatTable() {
       time TEXT NOT NULL,
       cards_json JSONB NOT NULL DEFAULT '[]'::jsonb,
       engine_used TEXT,
+      response_duration_ms INT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
+
+  await prisma.$executeRawUnsafe(`
+    ALTER TABLE pelita_chat_messages
+    ADD COLUMN IF NOT EXISTS response_duration_ms INT;
   `);
 
   isTableInitialized = true;
@@ -47,7 +54,7 @@ export async function getChatHistoryForUser(
   const normalized = userEmail.trim().toLowerCase();
 
   const rows = await prisma.$queryRawUnsafe(
-    `SELECT id, user_email, role, text, time, cards_json, engine_used, created_at
+    `SELECT id, user_email, role, text, time, cards_json, engine_used, response_duration_ms, created_at
      FROM pelita_chat_messages
      WHERE LOWER(user_email) = $1
      ORDER BY created_at DESC
@@ -74,6 +81,11 @@ export async function getChatHistoryForUser(
         ? JSON.parse(r.cards_json)
         : [],
       engineUsed: r.engine_used ? String(r.engine_used) : null,
+      responseDurationMs:
+        r.response_duration_ms !== null &&
+        r.response_duration_ms !== undefined
+          ? Number(r.response_duration_ms)
+          : null,
       createdAt: new Date(r.created_at).toISOString(),
     }));
 }
@@ -86,22 +98,30 @@ export async function saveChatMessage(data: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   cards?: any[];
   engineUsed?: string;
+  responseDurationMs?: number | null;
 }): Promise<ChatMessageRecord> {
   await ensureChatTable();
   const id = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const normalizedEmail = data.userEmail.trim().toLowerCase();
+  const durationMs =
+    typeof data.responseDurationMs === "number" &&
+    Number.isFinite(data.responseDurationMs) &&
+    data.responseDurationMs >= 0
+      ? Math.round(data.responseDurationMs)
+      : null;
 
   await prisma.$executeRawUnsafe(
     `INSERT INTO pelita_chat_messages (
-      id, user_email, role, text, time, cards_json, engine_used
-    ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7);`,
+      id, user_email, role, text, time, cards_json, engine_used, response_duration_ms
+    ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8);`,
     id,
     normalizedEmail,
     data.role,
     data.text,
     data.time,
     JSON.stringify(data.cards || []),
-    data.engineUsed || null
+    data.engineUsed || null,
+    durationMs
   );
 
   return {
@@ -112,8 +132,118 @@ export async function saveChatMessage(data: {
     time: data.time,
     cardsJson: data.cards || [],
     engineUsed: data.engineUsed || null,
+    responseDurationMs: durationMs,
     createdAt: new Date().toISOString(),
   };
+}
+
+/**
+ * Memperbarui status kartu klarifikasi atau konfirmasi pembelian makanan
+ * secara permanen di PostgreSQL agar tidak terbuka ulang saat halaman di-refresh.
+ */
+export async function markChatCardResolved(params: {
+  userEmail: string;
+  messageId?: string | null;
+  target: "clarification" | "meal_purchase";
+  status: "done" | "cancelled" | "done_yes" | "done_no";
+}): Promise<void> {
+  await ensureChatTable();
+  const normalizedEmail = params.userEmail.trim().toLowerCase();
+
+  let targetId = params.messageId?.trim() || "";
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let rows: any[] = [];
+
+  if (targetId) {
+    rows = await prisma.$queryRawUnsafe(
+      `SELECT id, cards_json
+       FROM pelita_chat_messages
+       WHERE id = $1 AND LOWER(user_email) = $2
+       LIMIT 1;`,
+      targetId,
+      normalizedEmail
+    );
+  }
+
+  // Fallback jika messageId tidak ditemukan: cari kartu pending terbaru milik user
+  if (rows.length === 0) {
+    const recentRows = await prisma.$queryRawUnsafe(
+      `SELECT id, cards_json
+       FROM pelita_chat_messages
+       WHERE LOWER(user_email) = $1 AND role = 'assistant'
+       ORDER BY created_at DESC
+       LIMIT 15;`,
+      normalizedEmail
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const matched = (recentRows as any[]).find((r) => {
+      const cards = Array.isArray(r.cards_json)
+        ? r.cards_json
+        : typeof r.cards_json === "string"
+        ? JSON.parse(r.cards_json)
+        : [];
+      if (params.target === "clarification") {
+        return cards.some(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (c: any) =>
+            c?.clarificationPrompt &&
+            !c.clarificationPrompt.resolved &&
+            !c.clarificationPrompt.cancelled
+        );
+      }
+      return cards.some(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (c: any) => c?.mealPurchasePrompt && !c.mealPurchasePrompt.resolvedState
+      );
+    });
+    if (matched) {
+      rows = [matched];
+      targetId = String(matched.id);
+    }
+  }
+
+  if (rows.length === 0 || !targetId) return;
+
+  const rawCards = rows[0].cards_json;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cards: any[] = Array.isArray(rawCards)
+    ? rawCards
+    : typeof rawCards === "string"
+    ? JSON.parse(rawCards)
+    : [];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const updatedCards = cards.map((card: any) => {
+    if (params.target === "clarification" && card?.clarificationPrompt) {
+      return {
+        ...card,
+        clarificationPrompt: {
+          ...card.clarificationPrompt,
+          resolved: params.status === "done",
+          cancelled: params.status === "cancelled",
+        },
+      };
+    }
+    if (params.target === "meal_purchase" && card?.mealPurchasePrompt) {
+      return {
+        ...card,
+        mealPurchasePrompt: {
+          ...card.mealPurchasePrompt,
+          resolvedState:
+            params.status === "done_yes" ? "done_yes" : "done_no",
+        },
+      };
+    }
+    return card;
+  });
+
+  await prisma.$executeRawUnsafe(
+    `UPDATE pelita_chat_messages
+     SET cards_json = $1::jsonb
+     WHERE id = $2;`,
+    JSON.stringify(updatedCards),
+    targetId
+  );
 }
 
 /**

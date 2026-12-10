@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 export async function GET(request: Request) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const { searchParams } = new URL(request.url);
+  const from = searchParams.get("from") === "settings" ? "settings" : "login";
 
   if (!clientId) {
     return NextResponse.redirect(
@@ -21,6 +23,7 @@ export async function GET(request: Request) {
     response_type: "code",
     scope: "openid email profile",
     prompt: "select_account",
+    state: from,
   });
 
   return NextResponse.redirect(

@@ -39,6 +39,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      OLLAMA_BASE_URL: "http://host.docker.internal:11434"
     # Diikat ke 127.0.0.1:3000 untuk diteruskan secara privat melalui Tailscale Serve (HTTPS)
     ports:
       - "127.0.0.1:3000:3000"
@@ -74,11 +76,40 @@ services:
     networks:
       - pelita-net
 
+  # ---------------------------------------------------------------------------
+  # 4. KONTAINER SPEECH-TO-TEXT LOKAL (Faster-Whisper CPU int8)
+  # ---------------------------------------------------------------------------
+  pelita-whisper:
+    build:
+      context: ./docker/whisper
+      dockerfile: Dockerfile
+    container_name: pelita-whisper
+    restart: unless-stopped
+    environment:
+      WHISPER_MODEL: "medium"
+      WHISPER_CPU_THREADS: "8"
+      WHISPER_LANGUAGE: "id"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - pelita_whisper_cache:/root/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      - pelita-net
+
 volumes:
   pelita_pgdata:
     name: pelita_pgdata
+  pelita_whisper_cache:
+    name: pelita_whisper_cache
 
 networks:
   pelita-net:
     name: pelita-net
     driver: bridge
+

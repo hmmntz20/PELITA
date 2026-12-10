@@ -1,43 +1,36 @@
-// src/lib/settings-auth-store.ts
+// src/lib/settings-auth-store.tsx
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
 export type TimeFormatType = "24h" | "12h";
-export type AiMode = "builtin" | "custom";
-export type ProviderId =
-  | "gemini"
-  | "openai"
-  | "anthropic"
-  | "groq"
-  | "openrouter";
+export type AiProviderType = "openrouter" | "local";
 
-export interface ExternalApiKeyItem {
-  id: string;
-  apiKey: string;
-  provider: ProviderId | null;
-  providerName: string;
-  status: "editing" | "connecting" | "connected";
-  availableModels: { id: string; name: string }[];
-  selectedModel: string;
-}
+export const DEFAULT_PELITA_AI_MODEL =
+  process.env.OLLAMA_MODEL || "qwen3.5:9b";
+
+export const DEFAULT_OPENROUTER_MODEL =
+  process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free";
 
 export interface UserSettingsRecord {
   userId: string;
   email: string;
   displayName: string;
+  avatarUrl: string;
   timezone: string;
   timeFormat: TimeFormatType;
   localConnected: boolean;
   googleConnected: boolean;
   googleEmail: string;
-  aiMode: AiMode;
-  activeKeyId: string | null;
-  externalKeys: ExternalApiKeyItem[];
-  activeProvider: ProviderId;
-  activeModel: string;
-  apiKey: string;
-  autoSwitchOptimalAi: boolean;
-  fallbackModelName: string;
+  aiProvider: AiProviderType;
+  aiEngineName: string;
+  aiModelName: string;
+}
+
+export interface ServerAiEngineConfig {
+  aiProvider: AiProviderType;
+  openRouterApiKey: string;
+  openRouterModel: string;
+  localModel: string;
 }
 
 let isInitialized = false;
@@ -49,37 +42,29 @@ export async function ensureUserSettingsTable() {
     CREATE TABLE IF NOT EXISTS pelita_user_settings (
       email TEXT PRIMARY KEY,
       display_name TEXT NOT NULL DEFAULT 'Hamam',
+      avatar_url TEXT NOT NULL DEFAULT '',
       timezone TEXT NOT NULL DEFAULT 'Asia/Jakarta',
       time_format TEXT NOT NULL DEFAULT '24h',
       local_connected BOOLEAN NOT NULL DEFAULT TRUE,
       google_connected BOOLEAN NOT NULL DEFAULT FALSE,
       google_email TEXT NOT NULL DEFAULT '',
-      ai_mode TEXT NOT NULL DEFAULT 'builtin',
-      active_key_id TEXT,
-      external_keys_json JSONB NOT NULL DEFAULT '[]'::jsonb,
-      active_provider TEXT NOT NULL DEFAULT 'gemini',
-      active_model TEXT NOT NULL DEFAULT 'gemini-2.5-flash',
-      api_key TEXT NOT NULL DEFAULT '',
-      auto_switch_on_token_out BOOLEAN NOT NULL DEFAULT FALSE,
-      fallback_model_name TEXT NOT NULL DEFAULT 'PELITA Built-in AI',
+      ai_provider TEXT NOT NULL DEFAULT 'openrouter',
+      ai_model_name TEXT NOT NULL DEFAULT 'qwen3.5:9b',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
 
   await prisma.$executeRawUnsafe(`
     ALTER TABLE pelita_user_settings
-    ADD COLUMN IF NOT EXISTS active_key_id TEXT,
-    ADD COLUMN IF NOT EXISTS external_keys_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS ai_provider TEXT NOT NULL DEFAULT 'openrouter',
+    ADD COLUMN IF NOT EXISTS ai_model_name TEXT NOT NULL DEFAULT 'qwen3.5:9b';
   `);
 
   isInitialized = true;
 }
 
-export async function getOrCreateUserSettings(
-  targetEmail?: string
-): Promise<UserSettingsRecord> {
-  await ensureUserSettingsTable();
-
+async function resolveUserRow(targetEmail?: string) {
   const sessionUser = await getCurrentUser().catch(() => null);
 
   let dbUser = sessionUser;
@@ -93,6 +78,15 @@ export async function getOrCreateUserSettings(
       orderBy: { created_at: "asc" },
     });
   }
+  return dbUser;
+}
+
+export async function getOrCreateUserSettings(
+  targetEmail?: string
+): Promise<UserSettingsRecord> {
+  await ensureUserSettingsTable();
+
+  const dbUser = await resolveUserRow(targetEmail);
 
   const resolvedId = dbUser?.id || "";
   const resolvedEmail = (
@@ -107,8 +101,9 @@ export async function getOrCreateUserSettings(
 
   await prisma.$executeRawUnsafe(
     `INSERT INTO pelita_user_settings (
-      email, display_name, timezone, local_connected, google_connected, google_email, auto_switch_on_token_out
-    ) VALUES ($1, $2, $3, $4, $5, $6, FALSE)
+      email, display_name, avatar_url, timezone, local_connected, google_connected, google_email,
+      ai_provider, ai_model_name
+    ) VALUES ($1, $2, '', $3, $4, $5, $6, 'openrouter', $7)
     ON CONFLICT (email) DO UPDATE SET
       local_connected = $4;`,
     resolvedEmail,
@@ -116,7 +111,8 @@ export async function getOrCreateUserSettings(
     resolvedTimezone,
     hasLocalPassword,
     isGoogleAuth,
-    isGoogleAuth ? resolvedEmail : ""
+    isGoogleAuth ? resolvedEmail : "",
+    DEFAULT_PELITA_AI_MODEL
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -127,65 +123,85 @@ export async function getOrCreateUserSettings(
 
   const r = rows[0];
   const googleConnected = Boolean(r?.google_connected || isGoogleAuth);
-
-  let externalKeys: ExternalApiKeyItem[] = [];
-  if (Array.isArray(r?.external_keys_json)) {
-    externalKeys = r.external_keys_json;
-  } else if (typeof r?.external_keys_json === "string") {
-    try {
-      externalKeys = JSON.parse(r.external_keys_json);
-    } catch {
-      externalKeys = [];
-    }
-  }
+  const aiProvider: AiProviderType =
+    r?.ai_provider === "local" ? "local" : "openrouter";
 
   return {
     userId: resolvedId,
     email: resolvedEmail,
     displayName: String(r?.display_name || resolvedName),
+    avatarUrl: String(r?.avatar_url || ""),
     timezone: String(r?.timezone || resolvedTimezone),
     timeFormat: (r?.time_format === "12h" ? "12h" : "24h") as TimeFormatType,
     localConnected: hasLocalPassword,
     googleConnected,
     googleEmail: googleConnected ? resolvedEmail : "",
-    aiMode: (r?.ai_mode === "custom" ? "custom" : "builtin") as AiMode,
-    activeKeyId: r?.active_key_id ? String(r.active_key_id) : null,
-    externalKeys,
-    activeProvider: (
-      ["gemini", "openai", "anthropic", "groq", "openrouter"].includes(
-        r?.active_provider || ""
-      )
-        ? r.active_provider
-        : "gemini"
-    ) as ProviderId,
-    activeModel: String(r?.active_model || "gemini-2.5-flash"),
-    apiKey: String(r?.api_key || ""),
-    autoSwitchOptimalAi: Boolean(r?.auto_switch_on_token_out ?? false),
-    fallbackModelName: String(
-      r?.fallback_model_name || "PELITA Built-in AI"
-    ),
+    aiProvider,
+    aiEngineName: aiProvider === "openrouter" ? "Muse 1.1" : "Local AI",
+    aiModelName:
+      aiProvider === "openrouter"
+        ? DEFAULT_OPENROUTER_MODEL
+        : DEFAULT_PELITA_AI_MODEL,
+  };
+}
+
+/**
+ * Dipanggil oleh backend (/api/ai/chat) — membaca kredensial OpenRouter & model dari .env server.
+ */
+export async function getServerAiEngineConfig(
+  targetEmail?: string
+): Promise<ServerAiEngineConfig> {
+  const safe = await getOrCreateUserSettings(targetEmail);
+
+  return {
+    aiProvider: safe.aiProvider,
+    openRouterApiKey: String(process.env.OPENROUTER_API_KEY || "").trim(),
+    openRouterModel: DEFAULT_OPENROUTER_MODEL,
+    localModel: DEFAULT_PELITA_AI_MODEL,
   };
 }
 
 export async function setGoogleConnectionByEmail(
   email: string,
-  connect: boolean
+  connect: boolean,
+  googleProfile?: {
+    displayName?: string;
+    avatarUrl?: string;
+  }
 ): Promise<UserSettingsRecord> {
   await ensureUserSettingsTable();
   const normalizedEmail = email.trim().toLowerCase();
 
-  await getOrCreateUserSettings(normalizedEmail);
+  const current = await getOrCreateUserSettings(normalizedEmail);
+  const nextDisplayName =
+    connect && googleProfile?.displayName?.trim()
+      ? googleProfile.displayName.trim()
+      : current.displayName;
+  const nextAvatarUrl = connect
+    ? googleProfile?.avatarUrl?.trim() || current.avatarUrl || ""
+    : "";
 
   await prisma.$executeRawUnsafe(
     `UPDATE pelita_user_settings
      SET google_connected = $1,
          google_email = $2,
+         display_name = $3,
+         avatar_url = $4,
          updated_at = NOW()
-     WHERE LOWER(email) = $3;`,
+     WHERE LOWER(email) = $5;`,
     connect,
     connect ? normalizedEmail : "",
+    nextDisplayName,
+    nextAvatarUrl,
     normalizedEmail
   );
+
+  if (connect && googleProfile?.displayName?.trim()) {
+    await prisma.users.updateMany({
+      where: { email: normalizedEmail },
+      data: { username: nextDisplayName.slice(0, 100) },
+    });
+  }
 
   return getOrCreateUserSettings(normalizedEmail);
 }

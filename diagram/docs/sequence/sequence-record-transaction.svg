@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 961.8034999999999 732" width="961.8034999999999" height="732" style="--bg:#18181B;--fg:#FAFAFA;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="cls-inherit" markerWidth="12" markerHeight="10" refX="12" refY="5" orient="auto-start-reverse">
+    <polygon points="0 0.5, 11.5 5, 0 9.5" fill="var(--bg)" stroke="var(--_arrow)" stroke-width="1.5" />
+  </marker>
+  <marker id="cls-composition" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto-start-reverse">
+    <polygon points="5 0.5, 9.5 3.5, 5 6.5, 0.5 3.5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+  <marker id="cls-aggregation" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto-start-reverse">
+    <polygon points="5 0.5, 9.5 3.5, 5 6.5, 0.5 3.5" fill="var(--bg)" stroke="var(--_arrow)" stroke-width="1.4" />
+  </marker>
+  <marker id="cls-arrow" markerWidth="9" markerHeight="7" refX="8.5" refY="3.5" orient="auto-start-reverse">
+    <polyline points="0.5 0.5, 8 3.5, 0.5 6.5" fill="none" stroke="var(--_arrow)" stroke-width="1.4" />
+  </marker>
+  <marker id="cls-arrow-solid" markerWidth="9" markerHeight="7" refX="8.5" refY="3.5" orient="auto-start-reverse">
+    <polygon points="0.5 0.5, 8.5 3.5, 0.5 6.5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="alt" data-label="spending &gt;= warn threshold (80%)">
+  <rect x="470.60349999999994" y="398" width="461.19999999999993" height="124" rx="0" ry="0" fill="none" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="470.60349999999994" y="398" width="212.35" height="18" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="476.60349999999994" y="407" font-size="11" font-weight="600" fill="var(--_text-sec)" dy="3.8499999999999996">alt [spending &gt;= warn threshold (80%)]</text>
+  <line x1="470.60349999999994" y1="474" x2="931.8034999999999" y2="474" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+  <text x="478.60349999999994" y="488" font-size="11" text-anchor="start" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">[OK]</text>
+</g>
+<line class="lifeline" data-actor="User" x1="70" y1="70" x2="70" y2="702" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="FinanceUI" x1="210" y1="70" x2="210" y2="702" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="FinanceAPI" x1="369.53549999999996" y1="70" x2="369.53549999999996" y2="702" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="FinanceSvc" x1="545.7434999999999" y1="70" x2="545.7434999999999" y2="702" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="BudgetSvc" x1="712.3185" y1="70" x2="712.3185" y2="702" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="DB" x1="867.7784999999999" y1="70" x2="867.7784999999999" y2="702" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="User" data-to="FinanceUI" data-label="Fill transaction form (amount, type, wallet, category)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="70" y1="90" x2="210" y2="90" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="140" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Fill transaction form (amount, type, wallet, category)</text>
+</g>
+<g class="message" data-from="FinanceUI" data-to="FinanceAPI" data-label="POST /api/finance/transactions" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="210" y1="130" x2="369.53549999999996" y2="130" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="289.76775" y="120" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">POST /api/finance/transactions</text>
+</g>
+<g class="message" data-from="FinanceAPI" data-to="FinanceSvc" data-label="createTransaction(data, userId)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="369.53549999999996" y1="170" x2="545.7434999999999" y2="170" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="457.63949999999994" y="160" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">createTransaction(data, userId)</text>
+</g>
+<g class="message" data-from="FinanceSvc" data-to="DB" data-label="BEGIN TRANSACTION" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="545.7434999999999" y1="210" x2="867.7784999999999" y2="210" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="706.761" y="200" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">BEGIN TRANSACTION</text>
+</g>
+<g class="message" data-from="FinanceSvc" data-to="DB" data-label="INSERT finance_transactions" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="545.7434999999999" y1="250" x2="867.7784999999999" y2="250" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="706.761" y="240" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">INSERT finance_transactions</text>
+</g>
+<g class="message" data-from="FinanceSvc" data-to="BudgetSvc" data-label="checkBudgetLimit(userId, amount)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="545.7434999999999" y1="290" x2="712.3185" y2="290" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="629.031" y="280" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">checkBudgetLimit(userId, amount)</text>
+</g>
+<g class="message" data-from="BudgetSvc" data-to="DB" data-label="SELECT budget_limits + spending total" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="712.3185" y1="330" x2="867.7784999999999" y2="330" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="790.0484999999999" y="320" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">SELECT budget_limits + spending total</text>
+</g>
+<g class="message" data-from="DB" data-to="BudgetSvc" data-label="limits &amp; totals" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="867.7784999999999" y1="370" x2="712.3185" y2="370" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="790.0484999999999" y="360" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">limits &amp; totals</text>
+</g>
+<g class="message" data-from="BudgetSvc" data-to="DB" data-label="INSERT in_app_notifications (budget warning)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="712.3185" y1="438" x2="867.7784999999999" y2="438" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="790.0484999999999" y="428" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">INSERT in_app_notifications (budget warning)</text>
+</g>
+<g class="message" data-from="BudgetSvc" data-to="FinanceSvc" data-label="OK" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="712.3185" y1="502" x2="545.7434999999999" y2="502" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="629.031" y="492" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">OK</text>
+</g>
+<g class="message" data-from="FinanceSvc" data-to="DB" data-label="COMMIT" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="545.7434999999999" y1="542" x2="867.7784999999999" y2="542" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="706.761" y="532" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">COMMIT</text>
+</g>
+<g class="message" data-from="FinanceSvc" data-to="FinanceAPI" data-label="transaction created" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="545.7434999999999" y1="582" x2="369.53549999999996" y2="582" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="457.63949999999994" y="572" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">transaction created</text>
+</g>
+<g class="message" data-from="FinanceAPI" data-to="FinanceUI" data-label="201 Created" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="369.53549999999996" y1="622" x2="210" y2="622" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="289.76775" y="612" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">201 Created</text>
+</g>
+<g class="message" data-from="FinanceUI" data-to="User" data-label="Update balance &amp; transaction history" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="210" y1="662" x2="70" y2="662" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="140" y="652" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">Update balance &amp; transaction history</text>
+</g>
+<g class="actor" data-id="User" data-label="User" data-type="actor">
+  <g transform="translate(52,32) scale(1.5)">
+    <path d="M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+    <path d="M15 10C15 11.6569 13.6569 13 12 13C10.3431 13 9 11.6569 9 10C9 8.34315 10.3431 7 12 7C13.6569 7 15 8.34315 15 10Z" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+    <path d="M5.62842 18.3563C7.08963 17.0398 9.39997 16 12 16C14.6 16 16.9104 17.0398 18.3716 18.3563" fill="none" stroke="var(--_line)" stroke-width="0.6666666666666666" />
+  </g>
+  <text x="70" y="84" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">User</text>
+</g>
+<g class="actor" data-id="FinanceUI" data-label="Finance UI" data-type="participant">
+  <rect x="161.5325" y="30" width="96.93499999999999" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="210" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">Finance UI</text>
+</g>
+<g class="actor" data-id="FinanceAPI" data-label="Finance API Route" data-type="participant">
+  <rect x="298.4675" y="30" width="142.13599999999997" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="369.53549999999996" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">Finance API Route</text>
+</g>
+<g class="actor" data-id="FinanceSvc" data-label="FinanceService" data-type="participant">
+  <rect x="480.60349999999994" y="30" width="130.28000000000003" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="545.7434999999999" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">FinanceService</text>
+</g>
+<g class="actor" data-id="BudgetSvc" data-label="BudgetService" data-type="participant">
+  <rect x="650.8834999999999" y="30" width="122.87" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="712.3185" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">BudgetService</text>
+</g>
+<g class="actor" data-id="DB" data-label="PostgreSQL" data-type="participant">
+  <rect x="813.7534999999999" y="30" width="108.04999999999998" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="867.7784999999999" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">PostgreSQL</text>
+</g>
+</svg>

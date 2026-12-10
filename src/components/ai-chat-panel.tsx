@@ -13,6 +13,7 @@ import {
   Camera,
   Paperclip,
   Plus,
+  Minus,
   Mic,
   Pause,
   Play,
@@ -34,13 +35,16 @@ import {
   Lock,
   MessageSquarePlus,
 } from "lucide-react";
-import { Loader } from "@/components/ui/loader";
+import { Loader, PelitaBars } from "@/components/ui/loader";
 import {
   SETTINGS_STORAGE_KEY,
   SETTINGS_SYNC_EVENT,
   UserSettingsState,
-  ExternalApiKeyItem,
 } from "@/app/(app)/settings/page";
+import {
+  DetectedFoodComponent,
+  calculateMultiItemNutrition,
+} from "@/lib/tkpi-nutrition-db";
 
 // Global event names for real-time auto-refresh across all pages
 export const PELITA_REALTIME_EVENTS = {
@@ -111,10 +115,12 @@ export interface NutritionClarificationData {
   initialDrinkGlasses?: number;
   initialDrinkSize?: "small" | "large";
   isFromPhoto?: boolean;
+  isEstimate?: boolean;
   isUnclearPhoto?: boolean;
   unclearReason?: string;
   photoDataUrl?: string | null;
   initialUserNote?: string;
+  detectedComponents?: DetectedFoodComponent[];
   aiBaseNutrition?: {
     calories: number;
     proteinG: number;
@@ -191,9 +197,9 @@ interface ChatMessageItem {
   voiceDurationSec?: number;
   cards?: StructuredCardItem[];
   engineUsed?: string;
-  fallbackTriggered?: boolean;
   mealPurchasePrompt?: MealPurchasePromptData | null;
   clarificationPrompt?: AiClarificationPrompt | null;
+  responseDurationMs?: number | null;
 }
 
 interface PurchasePromptStepState {
@@ -225,6 +231,7 @@ interface NutritionClarificationUIState {
   drinkGlasses: number;
   drinkGlassSize: "small" | "large";
   customDrinkName: string;
+  components: DetectedFoodComponent[];
   submitting: boolean;
   done: boolean;
   cancelled: boolean;
@@ -269,6 +276,16 @@ function formatDurationMmSs(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
+function formatThinkingElapsed(ms: number): string {
+  const totalSec = Math.max(0, ms) / 1000;
+  if (totalSec < 60) {
+    return `${totalSec.toFixed(1)}s`;
+  }
+  const mins = Math.floor(totalSec / 60);
+  const secs = Math.floor(totalSec % 60);
+  return `${mins}m ${String(secs).padStart(2, "0")}s`;
+}
+
 function getCurrentTimeHm(): string {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, "0")}:${String(
@@ -287,12 +304,12 @@ function createGreetingMessage(): ChatMessageItem {
 
 function formatCompactBadge(badge: string): string {
   if (!badge) return "";
-  if (badge.length <= 22) return badge;
+  if (badge.length <= 24) return badge;
   const parenMatch = badge.match(/\(([^)]+)\)/);
   if (parenMatch && parenMatch[1].length <= 18) {
     return parenMatch[1];
   }
-  return `${badge.slice(0, 18)}…`;
+  return `${badge.slice(0, 20)}…`;
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -316,11 +333,11 @@ function readBlobAsDataUrl(blob: Blob): Promise<string> {
 }
 
 // =========================================================
-// IMAGE OPTIMIZER FOR AI VISION
+// IMAGE OPTIMIZER FOR AI VISION (768px · JPEG 0.82)
 // =========================================================
 function optimizeImageDataUrlForAi(
   rawDataUrl: string,
-  maxDim = 1280
+  maxDim = 768
 ): Promise<string> {
   return new Promise((resolve) => {
     if (
@@ -333,8 +350,8 @@ function optimizeImageDataUrlForAi(
     const img = new Image();
     img.onload = () => {
       try {
-        let w = img.naturalWidth || img.width || 800;
-        let h = img.naturalHeight || img.height || 600;
+        let w = img.naturalWidth || img.width || 768;
+        let h = img.naturalHeight || img.height || 576;
         if (w > maxDim || h > maxDim) {
           if (w >= h) {
             h = Math.round((h * maxDim) / w);
@@ -353,7 +370,7 @@ function optimizeImageDataUrlForAi(
           return;
         }
         ctx.drawImage(img, 0, 0, w, h);
-        const compressed = canvas.toDataURL("image/jpeg", 0.88);
+        const compressed = canvas.toDataURL("image/jpeg", 0.82);
         resolve(compressed || rawDataUrl);
       } catch {
         resolve(rawDataUrl);
@@ -502,11 +519,28 @@ export function AiChatPanel({
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [isAiThinking, setIsAiThinking] = useState(false);
+  const [thinkingElapsedMs, setThinkingElapsedMs] = useState(0);
   const [userEmail, setUserEmail] = useState<string>("");
+
+  // Real-time thinking stopwatch
+  useEffect(() => {
+    if (!isAiThinking) {
+      setThinkingElapsedMs(0);
+      return;
+    }
+
+    const startedAt = Date.now();
+    setThinkingElapsedMs(0);
+
+    const timer = setInterval(() => {
+      setThinkingElapsedMs(Date.now() - startedAt);
+    }, 100);
+
+    return () => clearInterval(timer);
+  }, [isAiThinking]);
 
   // =========================================================
   // WHATSAPP-STYLE LAZY LOADING STATE FOR CHAT MESSAGES
-  // Renders the latest N messages and loads older batches on scroll-up
   // =========================================================
   const [visibleMessageCount, setVisibleMessageCount] = useState<number>(
     LAZY_LOAD_BATCH_SIZE
@@ -566,26 +600,6 @@ export function AiChatPanel({
     Record<string, ScheduleClarificationUIState>
   >({});
 
-  const [aiConfig, setAiConfig] = useState<{
-    aiMode: "builtin" | "custom";
-    activeKeyId: string | null;
-    externalKeys: ExternalApiKeyItem[];
-    activeProvider: string;
-    activeModel: string;
-    apiKey: string;
-    autoSwitchOptimalAi: boolean;
-    fallbackModelName: string;
-  }>({
-    aiMode: "builtin",
-    activeKeyId: null,
-    externalKeys: [],
-    activeProvider: "gemini",
-    activeModel: "gemini-2.5-flash",
-    apiKey: "",
-    autoSwitchOptimalAi: false,
-    fallbackModelName: "PELITA Built-in AI",
-  });
-
   const [isDraggingOverPanel, setIsDraggingOverPanel] = useState(false);
   const [isDraggingOverZone, setIsDraggingOverZone] = useState(false);
   const dragCounterRef = useRef(0);
@@ -611,7 +625,6 @@ export function AiChatPanel({
 
   // =========================================================
   // CHECK IF ANY SESSION IS STILL ACTIVE (NOT SAVED & NOT CANCELLED)
-  // Locks the bottom input dock until the user Saves or Cancels!
   // =========================================================
   const hasActivePendingSession = useMemo(() => {
     for (const msg of messages) {
@@ -641,10 +654,7 @@ export function AiChatPanel({
         null;
       if (promptData) {
         const pSt = purchasePromptState[msg.id];
-        if (
-          pSt &&
-          (pSt.step === "ask" || pSt.step === "select_wallet")
-        ) {
+        if (pSt && (pSt.step === "ask" || pSt.step === "select_wallet")) {
           return true;
         }
       }
@@ -664,7 +674,6 @@ export function AiChatPanel({
   const canSend =
     (inputValue.trim().length > 0 || attachments.length > 0) && !isInputLocked;
 
-  // Slice messages for WhatsApp-style lazy loading
   const visibleMessages = useMemo(() => {
     if (messages.length <= visibleMessageCount) return messages;
     return messages.slice(messages.length - visibleMessageCount);
@@ -769,14 +778,18 @@ export function AiChatPanel({
               ? clarif.detectedFoodName
               : "",
           userNoteInput: clarif.initialUserNote || "",
-          portionChoice: clarif.initialPortion || "1 Serving",
+          portionChoice: clarif.initialPortion || "Medium (Sedang)",
           customPortionText: "",
           partChoice: clarif.initialPoultryPart || "Breast",
           customPartText: "",
-          drinkStatus: clarif.initialHasDrink === false ? "no" : "yes",
+          // Default selalu "no" agar kartu lebih ringkas
+          drinkStatus: "no",
           drinkGlasses: clarif.initialDrinkGlasses || 1,
           drinkGlassSize: clarif.initialDrinkSize || "large",
           customDrinkName: "Mineral Water",
+          components: Array.isArray(clarif.detectedComponents)
+            ? clarif.detectedComponents.map((c) => ({ ...c }))
+            : [],
           submitting: false,
           done: isDone,
           cancelled: isCancelled,
@@ -836,85 +849,119 @@ export function AiChatPanel({
           const restoredPrompts: Record<string, PurchasePromptStepState> = {};
 
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const mapped: ChatMessageItem[] = data.history.map((h: any) => {
-            const rawCards: StructuredCardItem[] = Array.isArray(h.cardsJson)
-              ? h.cardsJson
-              : [];
+          const mapped: ChatMessageItem[] = data.history.map(
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (h: any, idx: number, arr: any[]) => {
+              const isSuperseded = idx < arr.length - 1;
+              const nextMsg = isSuperseded ? arr[idx + 1] : null;
+              const rawCards: StructuredCardItem[] = Array.isArray(h.cardsJson)
+                ? h.cardsJson
+                : [];
 
-            // Restore persisted user images & audio from cardsJson so media NEVER disappears on refresh!
-            const persistedImagePreviews = rawCards
-              .filter(
+              const persistedImagePreviews = rawCards
+                .filter(
+                  (c) =>
+                    c.title === "__USER_MEDIA_IMAGE__" &&
+                    typeof c.subtitle === "string" &&
+                    c.subtitle.startsWith("data:image/")
+                )
+                .map((c) => c.subtitle);
+
+              const persistedAudioCard = rawCards.find(
                 (c) =>
-                  c.title === "__USER_MEDIA_IMAGE__" &&
+                  c.title === "__USER_MEDIA_AUDIO__" &&
                   typeof c.subtitle === "string" &&
-                  c.subtitle.startsWith("data:image/")
-              )
-              .map((c) => c.subtitle);
+                  c.subtitle.startsWith("data:")
+              );
 
-            const persistedAudioCard = rawCards.find(
-              (c) =>
-                c.title === "__USER_MEDIA_AUDIO__" &&
-                typeof c.subtitle === "string" &&
-                c.subtitle.startsWith("data:")
-            );
+              const cards = rawCards.filter(
+                (c) =>
+                  c.title !== "__USER_MEDIA_IMAGE__" &&
+                  c.title !== "__USER_MEDIA_AUDIO__"
+              );
 
-            const cards = rawCards.filter(
-              (c) =>
-                c.title !== "__USER_MEDIA_IMAGE__" &&
-                c.title !== "__USER_MEDIA_AUDIO__"
-            );
+              const cardWithPrompt = cards.find((c) => c.mealPurchasePrompt);
+              const promptInfo: MealPurchasePromptData | null =
+                h.mealPurchasePrompt ||
+                cardWithPrompt?.mealPurchasePrompt ||
+                null;
 
-            const cardWithPrompt = cards.find((c) => c.mealPurchasePrompt);
-            const promptInfo: MealPurchasePromptData | null =
-              h.mealPurchasePrompt ||
-              cardWithPrompt?.mealPurchasePrompt ||
-              null;
+              const cardWithClarif = cards.find((c) => c.clarificationPrompt);
+              const clarifInfo: AiClarificationPrompt | null =
+                h.clarificationPrompt ||
+                cardWithClarif?.clarificationPrompt ||
+                null;
 
-            const cardWithClarif = cards.find((c) => c.clarificationPrompt);
-            const clarifInfo: AiClarificationPrompt | null =
-              h.clarificationPrompt ||
-              cardWithClarif?.clarificationPrompt ||
-              null;
+              if (promptInfo) {
+                const inferredSupersededStep: "done_yes" | "done_no" | null =
+                  isSuperseded
+                    ? nextMsg?.role === "assistant" &&
+                      String(nextMsg.text || "")
+                        .toLowerCase()
+                        .includes("deducted")
+                      ? "done_yes"
+                      : "done_no"
+                    : null;
 
-            if (promptInfo) {
-              const persistedStep =
-                promptInfo.resolvedState || savedDecisions[h.id] || "ask";
-              restoredPrompts[h.id] = {
-                step: persistedStep,
-                selectedWalletId: promptInfo.wallets?.[0]?.id || "",
-                priceInput: String(promptInfo.estimatedPriceIdr || 25000),
-                submitting: false,
+                const persistedStep =
+                  promptInfo.resolvedState ||
+                  savedDecisions[h.id] ||
+                  inferredSupersededStep ||
+                  "ask";
+
+                restoredPrompts[h.id] = {
+                  step: persistedStep,
+                  selectedWalletId: promptInfo.wallets?.[0]?.id || "",
+                  priceInput: String(promptInfo.estimatedPriceIdr || 25000),
+                  submitting: false,
+                };
+              }
+
+              if (clarifInfo) {
+                const inferredSupersededClarif:
+                  | "done"
+                  | "cancelled"
+                  | undefined =
+                  !clarifInfo.resolved && !clarifInfo.cancelled && isSuperseded
+                    ? nextMsg?.role === "assistant" &&
+                      String(nextMsg.text || "")
+                        .toLowerCase()
+                        .startsWith("cancelled")
+                      ? "cancelled"
+                      : "done"
+                    : undefined;
+
+                initClarificationStateForMessage(
+                  h.id,
+                  clarifInfo,
+                  resolvedClarifs[h.id] || inferredSupersededClarif
+                );
+              }
+
+              return {
+                id: h.id,
+                role: h.role,
+                text: h.text,
+                time: h.time,
+                attachments: Array.isArray(h.attachments)
+                  ? h.attachments
+                  : undefined,
+                attachmentPreviews:
+                  persistedImagePreviews.length > 0
+                    ? persistedImagePreviews
+                    : undefined,
+                voiceAudioUrl: persistedAudioCard?.subtitle || undefined,
+                cards,
+                engineUsed: h.engineUsed,
+                mealPurchasePrompt: promptInfo,
+                clarificationPrompt: clarifInfo,
+                responseDurationMs:
+                  typeof h.responseDurationMs === "number"
+                    ? h.responseDurationMs
+                    : null,
               };
             }
-
-            if (clarifInfo) {
-              initClarificationStateForMessage(
-                h.id,
-                clarifInfo,
-                resolvedClarifs[h.id]
-              );
-            }
-
-            return {
-              id: h.id,
-              role: h.role,
-              text: h.text,
-              time: h.time,
-              attachments: Array.isArray(h.attachments)
-                ? h.attachments
-                : undefined,
-              attachmentPreviews:
-                persistedImagePreviews.length > 0
-                  ? persistedImagePreviews
-                  : undefined,
-              voiceAudioUrl: persistedAudioCard?.subtitle || undefined,
-              cards,
-              engineUsed: h.engineUsed,
-              fallbackTriggered: Boolean(h.fallbackTriggered),
-              mealPurchasePrompt: promptInfo,
-              clarificationPrompt: clarifInfo,
-            };
-          });
+          );
 
           if (mapped.length === 0) {
             setMessages([createGreetingMessage()]);
@@ -952,51 +999,10 @@ export function AiChatPanel({
           initialEmail = parsed.email;
           setUserEmail(parsed.email);
         }
-        setAiConfig({
-          aiMode: parsed.aiMode || "builtin",
-          activeKeyId: parsed.activeKeyId ?? null,
-          externalKeys: Array.isArray(parsed.externalKeys)
-            ? parsed.externalKeys
-            : [],
-          activeProvider: parsed.activeProvider || "gemini",
-          activeModel: parsed.activeModel || "gemini-2.5-flash",
-          apiKey: parsed.apiKey || "",
-          autoSwitchOptimalAi: Boolean(parsed.autoSwitchOptimalAi ?? false),
-          fallbackModelName:
-            parsed.fallbackModelName || "PELITA Built-in AI",
-        });
       }
     } catch (e) {
       console.error(e);
     }
-
-    fetch("/api/settings", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.settings) {
-          const s = data.settings;
-          setAiConfig((prev) => ({
-            aiMode: s.aiMode || prev.aiMode || "builtin",
-            activeKeyId: s.activeKeyId ?? prev.activeKeyId ?? null,
-            externalKeys:
-              Array.isArray(s.externalKeys) && s.externalKeys.length > 0
-                ? s.externalKeys
-                : prev.externalKeys,
-            activeProvider: s.activeProvider || prev.activeProvider || "gemini",
-            activeModel:
-              s.activeModel || prev.activeModel || "gemini-2.5-flash",
-            apiKey: s.apiKey || prev.apiKey || "",
-            autoSwitchOptimalAi: Boolean(
-              s.autoSwitchOptimalAi ?? prev.autoSwitchOptimalAi
-            ),
-            fallbackModelName:
-              s.fallbackModelName ||
-              prev.fallbackModelName ||
-              "PELITA Built-in AI",
-          }));
-        }
-      })
-      .catch(() => null);
 
     fetchChatHistory(initialEmail);
   }, [fetchChatHistory]);
@@ -1004,25 +1010,9 @@ export function AiChatPanel({
   useEffect(() => {
     const handleCustomSync = (e: Event) => {
       const customEvent = e as CustomEvent<UserSettingsState>;
-      if (customEvent.detail) {
-        const detail = customEvent.detail;
-        setAiConfig({
-          aiMode: detail.aiMode || "builtin",
-          activeKeyId: detail.activeKeyId ?? null,
-          externalKeys: Array.isArray(detail.externalKeys)
-            ? detail.externalKeys
-            : [],
-          activeProvider: detail.activeProvider || "gemini",
-          activeModel: detail.activeModel || "gemini-2.5-flash",
-          apiKey: detail.apiKey || "",
-          autoSwitchOptimalAi: Boolean(detail.autoSwitchOptimalAi),
-          fallbackModelName:
-            detail.fallbackModelName || "PELITA Built-in AI",
-        });
-        if (detail.email && detail.email !== userEmail) {
-          setUserEmail(detail.email);
-          fetchChatHistory(detail.email);
-        }
+      if (customEvent.detail?.email && customEvent.detail.email !== userEmail) {
+        setUserEmail(customEvent.detail.email);
+        fetchChatHistory(customEvent.detail.email);
       }
     };
     window.addEventListener(SETTINGS_SYNC_EVENT, handleCustomSync);
@@ -1075,25 +1065,37 @@ export function AiChatPanel({
     if (kind === "water_clarification") {
       setWaterClarifState((prev) =>
         prev[msgId]
-          ? { ...prev, [msgId]: { ...prev[msgId], cancelled: true, submitting: false } }
+          ? {
+              ...prev,
+              [msgId]: { ...prev[msgId], cancelled: true, submitting: false },
+            }
           : prev
       );
     } else if (kind === "nutrition_clarification") {
       setNutritionClarifState((prev) =>
         prev[msgId]
-          ? { ...prev, [msgId]: { ...prev[msgId], cancelled: true, submitting: false } }
+          ? {
+              ...prev,
+              [msgId]: { ...prev[msgId], cancelled: true, submitting: false },
+            }
           : prev
       );
     } else if (kind === "finance_clarification") {
       setFinanceClarifState((prev) =>
         prev[msgId]
-          ? { ...prev, [msgId]: { ...prev[msgId], cancelled: true, submitting: false } }
+          ? {
+              ...prev,
+              [msgId]: { ...prev[msgId], cancelled: true, submitting: false },
+            }
           : prev
       );
     } else if (kind === "schedule_clarification") {
       setScheduleClarifState((prev) =>
         prev[msgId]
-          ? { ...prev, [msgId]: { ...prev[msgId], cancelled: true, submitting: false } }
+          ? {
+              ...prev,
+              [msgId]: { ...prev[msgId], cancelled: true, submitting: false },
+            }
           : prev
       );
     }
@@ -1114,6 +1116,7 @@ export function AiChatPanel({
         body: JSON.stringify({
           action: "cancel_clarification",
           userEmail: userEmail || "hamam@pelita.local",
+          sourceMessageId: msgId,
           domainLabel,
         }),
       });
@@ -1204,8 +1207,8 @@ export function AiChatPanel({
     if (!video) return;
 
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth || 1280;
-    canvas.height = video.videoHeight || 720;
+    canvas.width = video.videoWidth || 1024;
+    canvas.height = video.videoHeight || 768;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
@@ -1222,12 +1225,12 @@ export function AiChatPanel({
         handleCloseCameraModal();
       },
       "image/jpeg",
-      0.9
+      0.85
     );
   }
 
   // =========================================================
-  // COMPLETE VOICE NOTE SYSTEM (RECORD -> PAUSE -> PLAY -> SEND)
+  // COMPLETE VOICE NOTE SYSTEM (FASTER-WHISPER READY)
   // =========================================================
   function cleanupVoiceNoteResources() {
     if (vnTimerRef.current) {
@@ -1261,6 +1264,45 @@ export function AiChatPanel({
       previewAudioRef.current.pause();
       previewAudioRef.current = null;
     }
+  }
+
+  function finalizeRecorderBlob(): Promise<Blob | null> {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder) {
+      return Promise.resolve(
+        audioChunksRef.current.length > 0
+          ? new Blob(audioChunksRef.current, { type: "audio/webm" })
+          : null
+      );
+    }
+
+    const mimeType = recorder.mimeType || "audio/webm";
+    if (recorder.state === "inactive") {
+      return Promise.resolve(
+        audioChunksRef.current.length > 0
+          ? new Blob(audioChunksRef.current, { type: mimeType })
+          : null
+      );
+    }
+
+    return new Promise((resolve) => {
+      recorder.onstop = () => {
+        const blob =
+          audioChunksRef.current.length > 0
+            ? new Blob(audioChunksRef.current, { type: mimeType })
+            : null;
+        resolve(blob);
+      };
+      try {
+        recorder.stop();
+      } catch {
+        const blob =
+          audioChunksRef.current.length > 0
+            ? new Blob(audioChunksRef.current, { type: mimeType })
+            : null;
+        resolve(blob);
+      }
+    });
   }
 
   function startSpeechRecognitionHelper() {
@@ -1298,7 +1340,7 @@ export function AiChatPanel({
       speechRecognitionRef.current = recognition;
       recognition.start();
     } catch {
-      // Backend Gemini Audio will transcribe the audio blob if SpeechRecognition is unavailable
+      // Fallback: local Faster-Whisper transcribes audio on the server
     }
   }
 
@@ -1385,7 +1427,9 @@ export function AiChatPanel({
     }
 
     if (audioChunksRef.current.length > 0) {
-      const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
+      const blob = new Blob(audioChunksRef.current, {
+        type: mediaRecorderRef.current?.mimeType || "audio/webm",
+      });
       setVnAudioUrl((prevUrl) => {
         if (prevUrl) URL.revokeObjectURL(prevUrl);
         return URL.createObjectURL(blob);
@@ -1458,13 +1502,13 @@ export function AiChatPanel({
       inputValue.trim()
     ).trim();
 
-    let audioDataUrl: string | null = null;
-    if (audioChunksRef.current.length > 0) {
-      const blob = new Blob(audioChunksRef.current, { type: "audio/webm" });
-      audioDataUrl = await readBlobAsDataUrl(blob);
-    }
+    const finalizedBlob = await finalizeRecorderBlob();
+    const audioDataUrl = finalizedBlob
+      ? await readBlobAsDataUrl(finalizedBlob)
+      : null;
 
     cleanupVoiceNoteResources();
+    if (vnAudioUrl) URL.revokeObjectURL(vnAudioUrl);
     setVnAudioUrl(null);
     vnTranscriptRef.current = "";
     setVnTranscript("");
@@ -1481,7 +1525,7 @@ export function AiChatPanel({
   }
 
   // =========================================================
-  // PROCESS INCOMING FILES (SUPPORTS IMAGES, AUDIO .MP3/.WAV/.M4A, AND PDF!)
+  // PROCESS INCOMING FILES (IMAGES 768px, AUDIO .MP3/.WAV/.M4A, PDF)
   // =========================================================
   async function processIncomingFiles(fileList: FileList | File[] | null) {
     if (isInputLocked) return;
@@ -1502,7 +1546,7 @@ export function AiChatPanel({
             ? await readFileAsDataUrl(file)
             : undefined;
         if (isImage && dataUrl) {
-          dataUrl = await optimizeImageDataUrlForAi(dataUrl, 1280);
+          dataUrl = await optimizeImageDataUrlForAi(dataUrl, 768);
         }
         return {
           id: `${file.name}-${Date.now()}-${Math.random()
@@ -1511,7 +1555,9 @@ export function AiChatPanel({
           file,
           name: file.name,
           sizeFormatted: formatFileSize(file.size),
-          previewUrl: isImage ? dataUrl || URL.createObjectURL(file) : undefined,
+          previewUrl: isImage
+            ? dataUrl || URL.createObjectURL(file)
+            : undefined,
           dataUrl,
           isImage,
           isAudio,
@@ -1628,7 +1674,7 @@ export function AiChatPanel({
     }
   }
 
-  function handleDeclineMealWalletExpense(msgId: string) {
+  async function handleDeclineMealWalletExpense(msgId: string) {
     setPurchasePromptState((prev) => {
       const current = prev[msgId];
       if (!current) return prev;
@@ -1638,6 +1684,20 @@ export function AiChatPanel({
       };
     });
     savePromptDecision(msgId, "done_no");
+
+    try {
+      await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "decline_meal_wallet_expense",
+          userEmail: userEmail || "hamam@pelita.local",
+          sourceMessageId: msgId,
+        }),
+      });
+    } catch {
+      // ignore network error
+    }
   }
 
   async function handleConfirmMealWalletExpense(
@@ -1658,6 +1718,7 @@ export function AiChatPanel({
         body: JSON.stringify({
           action: "confirm_meal_wallet_expense",
           userEmail: userEmail || "hamam@pelita.local",
+          sourceMessageId: msgId,
           walletId: currentState.selectedWalletId,
           amountIdr:
             Number(currentState.priceInput) || promptData.estimatedPriceIdr,
@@ -1674,7 +1735,7 @@ export function AiChatPanel({
         setMessages((prev) => [
           ...prev,
           {
-            id: `ai-wallet-${Date.now()}`,
+            id: data.messageId || `ai-wallet-${Date.now()}`,
             role: "assistant",
             text: data.reply,
             time: data.timestamp || getCurrentTimeHm(),
@@ -1736,13 +1797,13 @@ export function AiChatPanel({
         body: JSON.stringify({
           action: "submit_water_clarification",
           userEmail: userEmail || "hamam@pelita.local",
+          sourceMessageId: msgId,
           clarificationPayload: {
             detectedDrinkName: clarif.detectedDrinkName || "Mineral Water",
             mealCategory: clarif.mealCategory,
             waterMl: finalWaterMl,
             servingBadge: badgeLabel,
           },
-          aiSettings: aiConfig,
         }),
       });
 
@@ -1815,7 +1876,7 @@ export function AiChatPanel({
 
     const finalPortion =
       ui.portionChoice === "custom"
-        ? ui.customPortionText.trim() || "1 Serving"
+        ? ui.customPortionText.trim() || "Medium (Sedang)"
         : ui.portionChoice;
 
     const finalPart = clarif.needsPoultryPart
@@ -1836,6 +1897,7 @@ export function AiChatPanel({
         body: JSON.stringify({
           action: "submit_nutrition_clarification",
           userEmail: userEmail || "hamam@pelita.local",
+          sourceMessageId: msgId,
           clarificationPayload: {
             detectedFoodName: finalFoodName,
             mealCategory: clarif.mealCategory,
@@ -1847,9 +1909,10 @@ export function AiChatPanel({
             drinkName: ui.customDrinkName.trim() || "Mineral Water",
             userNote: ui.userNoteInput.trim(),
             photoDataUrl: clarif.photoDataUrl || null,
+            isEstimate: Boolean(clarif.isEstimate || clarif.isFromPhoto),
+            components: ui.components,
             aiBaseNutrition: clarif.aiBaseNutrition || null,
           },
-          aiSettings: aiConfig,
         }),
       });
 
@@ -1917,10 +1980,7 @@ export function AiChatPanel({
     const ui = financeClarifState[msgId];
     if (!ui || ui.submitting || ui.done || ui.cancelled) return;
 
-    const parsedAmount = parseInt(
-      ui.amountInput.replace(/[^0-9]/g, ""),
-      10
-    );
+    const parsedAmount = parseInt(ui.amountInput.replace(/[^0-9]/g, ""), 10);
     const finalAmountIdr =
       !isNaN(parsedAmount) && parsedAmount > 0
         ? parsedAmount
@@ -1936,9 +1996,9 @@ export function AiChatPanel({
         ? clarif.receiptItems
             .map(
               (it) =>
-                `${it.qty > 1 ? `${it.qty}x ` : ""}${it.name} (Rp ${new Intl.NumberFormat(
-                  "id-ID"
-                ).format(it.subtotalIdr)})`
+                `${it.qty > 1 ? `${it.qty}x ` : ""}${
+                  it.name
+                } (Rp ${new Intl.NumberFormat("id-ID").format(it.subtotalIdr)})`
             )
             .join(" + ")
         : "Verified via PELITA AI";
@@ -1955,6 +2015,7 @@ export function AiChatPanel({
         body: JSON.stringify({
           action: "submit_finance_clarification",
           userEmail: userEmail || "hamam@pelita.local",
+          sourceMessageId: msgId,
           clarificationPayload: {
             merchant: finalMerchant,
             type: ui.typeChoice,
@@ -1965,7 +2026,6 @@ export function AiChatPanel({
             receiptItems: clarif.receiptItems || [],
             itemsSummary,
           },
-          aiSettings: aiConfig,
         }),
       });
 
@@ -2030,6 +2090,7 @@ export function AiChatPanel({
         body: JSON.stringify({
           action: "submit_schedule_clarification",
           userEmail: userEmail || "hamam@pelita.local",
+          sourceMessageId: msgId,
           clarificationPayload: {
             title: finalTitle,
             description: clarif.detectedDescription || "",
@@ -2037,7 +2098,6 @@ export function AiChatPanel({
             deadlineTimeHm: finalTimeHm,
             priority: ui.priority,
           },
-          aiSettings: aiConfig,
         }),
       });
 
@@ -2130,7 +2190,8 @@ export function AiChatPanel({
       time: timeStr,
       attachments: attachedNames,
       attachmentPreviews: attachedImagePreviews,
-      voiceAudioUrl: voiceMeta?.voiceAudioUrl || attachedAudioDataUrl || undefined,
+      voiceAudioUrl:
+        voiceMeta?.voiceAudioUrl || attachedAudioDataUrl || undefined,
       voiceDurationSec: voiceMeta?.voiceDurationSec,
     };
 
@@ -2140,6 +2201,7 @@ export function AiChatPanel({
     setAttachments([]);
     setShowAttachMenu(false);
     setIsAiThinking(true);
+    const requestStartedAt = Date.now();
 
     try {
       const res = await fetch("/api/ai/chat", {
@@ -2157,20 +2219,24 @@ export function AiChatPanel({
           isVoiceNote: Boolean(
             voiceMeta?.isFromVoiceNote || attachedAudioDataUrl
           ),
-          aiSettings: aiConfig,
         }),
       });
       const data = await res.json();
+      const elapsedMs =
+        typeof data.responseDurationMs === "number" &&
+        data.responseDurationMs > 0
+          ? data.responseDurationMs
+          : Date.now() - requestStartedAt;
+
       if (!res.ok) {
         setMessages((prev) => [
           ...prev,
           {
             id: `ai-err-${Date.now()}`,
             role: "assistant",
-            text:
-              data.error ||
-              "Unable to process request with current AI settings.",
+            text: data.error || "Unable to process request with PELITA AI.",
             time: timeStr,
+            responseDurationMs: elapsedMs,
           },
         ]);
         return;
@@ -2214,6 +2280,7 @@ export function AiChatPanel({
         cards,
         mealPurchasePrompt: promptInfo,
         clarificationPrompt: clarifInfo,
+        responseDurationMs: elapsedMs,
       };
 
       shouldScrollToBottomRef.current = true;
@@ -2228,6 +2295,7 @@ export function AiChatPanel({
         broadcastRealtimeRefresh(affectedDomains);
       }
     } catch {
+      const elapsedMs = Date.now() - requestStartedAt;
       setMessages((prev) => [
         ...prev,
         {
@@ -2235,6 +2303,7 @@ export function AiChatPanel({
           role: "assistant",
           text: "Network error while communicating with PELITA AI.",
           time: timeStr,
+          responseDurationMs: elapsedMs,
         },
       ]);
     } finally {
@@ -2374,19 +2443,19 @@ export function AiChatPanel({
         />
       </div>
 
-      {/* Minimalist Clean Header */}
-      <div className="h-[64px] shrink-0 flex items-center justify-between px-4 border-b border-[var(--border-surface)]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0">
-            <Bot className="w-4 h-4" />
+      {/* Header — Warna ikon sama dengan PELITA AI Engine + Dot Hijau Online */}
+      <div className="h-[68px] shrink-0 flex items-center justify-between px-4 border-b border-[var(--border-surface)]">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
+            <Bot className="w-4 h-4 text-[var(--icon-important)]" />
           </div>
-          <div className="min-w-0">
-            <p className="text-[0.82rem] font-bold text-[var(--text-primary)] leading-tight truncate">
+          <div>
+            <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)] leading-tight">
               PELITA AI
-            </p>
+            </h2>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] shrink-0" />
-              <span className="text-[0.63rem] text-[var(--text-muted)] truncate">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="text-[0.7rem] font-medium text-[var(--text-secondary)]">
                 Online
               </span>
             </div>
@@ -2450,11 +2519,43 @@ export function AiChatPanel({
               const finUi = financeClarifState[msg.id];
               const schUi = scheduleClarifState[msg.id];
 
+              // Live deterministic TKPI nutrition preview (0ms, no AI call!)
+              const liveNutPreview =
+                clarifData &&
+                clarifData.kind === "nutrition_clarification" &&
+                nutUi &&
+                !nutUi.done &&
+                !nutUi.cancelled &&
+                nutUi.components.length > 0
+                  ? calculateMultiItemNutrition({
+                      components: nutUi.components,
+                      portionChoice:
+                        nutUi.portionChoice === "custom"
+                          ? nutUi.customPortionText || "Medium (Sedang)"
+                          : nutUi.portionChoice,
+                      poultryPart: clarifData.needsPoultryPart
+                        ? nutUi.partChoice === "custom"
+                          ? nutUi.customPartText || "Breast"
+                          : nutUi.partChoice
+                        : null,
+                      userNote: nutUi.userNoteInput,
+                      hasDrink: nutUi.drinkStatus === "yes",
+                      drinkGlasses:
+                        nutUi.drinkStatus === "yes" ? nutUi.drinkGlasses : 0,
+                      drinkGlassSize: nutUi.drinkGlassSize,
+                      drinkName: nutUi.customDrinkName || "Mineral Water",
+                    })
+                  : null;
+
               const visibleCards = (msg.cards || []).filter(
                 (c) =>
                   !c.clarificationPrompt &&
                   c.title !== "__USER_MEDIA_IMAGE__" &&
                   c.title !== "__USER_MEDIA_AUDIO__"
+              );
+
+              const hasRichContent = Boolean(
+                visibleCards.length > 0 || clarifData || promptData
               );
 
               const hasImages =
@@ -2471,7 +2572,7 @@ export function AiChatPanel({
                   key={msg.id}
                   className="w-full min-w-0 shrink-0 flex flex-col items-end gap-1.5"
                 >
-                  {/* 1. Frameless Photo Card (Persists on Refresh) */}
+                  {/* 1. Frameless Photo Card */}
                   {hasImages && (
                     <div className="max-w-[78%] flex flex-col items-end gap-1.5">
                       {msg.attachmentPreviews!.map((src, i) => (
@@ -2491,7 +2592,7 @@ export function AiChatPanel({
                     </div>
                   )}
 
-                  {/* 2. Playable Voice Note / Audio Bubble (Persists on Refresh) */}
+                  {/* 2. Playable Voice Note / Audio Bubble */}
                   {msg.voiceAudioUrl && (
                     <div className="max-w-[85%] rounded-2xl rounded-tr-xs border border-[var(--border-surface)] bg-[var(--bg-supporting)] px-3 py-2 flex items-center gap-2.5">
                       <Volume2 className="w-4 h-4 text-[var(--icon-important)] shrink-0" />
@@ -2546,591 +2647,144 @@ export function AiChatPanel({
               ) : (
                 <div
                   key={msg.id}
-                  className="w-full min-w-0 shrink-0 rounded-2xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/35 p-3.5 flex flex-col gap-3 overflow-hidden"
+                  className="w-full min-w-0 shrink-0 flex flex-col items-start gap-1.5"
                 >
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-5 h-5 rounded-md bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0">
-                        <span className="text-[0.6rem] font-bold">P</span>
+                  <div
+                    className={`${
+                      hasRichContent
+                        ? "w-full max-w-[92%] p-3.5"
+                        : "max-w-[85%] px-3.5 py-2.5"
+                    } min-w-0 rounded-2xl rounded-tl-none border border-[var(--border-surface)] bg-[var(--bg-supporting)]/35 flex flex-col gap-3 overflow-hidden`}
+                  >
+                    {visibleCards.map((card, idx) => (
+                      <div
+                        key={idx}
+                        className="w-full min-w-0 bg-[var(--surface)] border border-[var(--border-surface)] rounded-xl p-3 flex flex-col gap-1.5 overflow-hidden"
+                      >
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[0.6rem] font-semibold text-[var(--text-secondary)] shrink-0">
+                            {card.domain === "nutrition" && (
+                              <>
+                                <Apple className="w-3 h-3 text-[var(--icon-important)]" />
+                                <span>Nutrition</span>
+                              </>
+                            )}
+                            {card.domain === "finance" && (
+                              <>
+                                <Wallet className="w-3 h-3 text-[var(--icon-important)]" />
+                                <span>Finance</span>
+                              </>
+                            )}
+                            {card.domain === "schedule" && (
+                              <>
+                                <Calendar className="w-3 h-3 text-[var(--icon-important)]" />
+                                <span>Schedule</span>
+                              </>
+                            )}
+                          </span>
+
+                          {card.badge && (
+                            <span className="text-[0.6rem] px-2 py-0.5 rounded-full border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[var(--text-secondary)] font-semibold truncate max-w-[155px]">
+                              {formatCompactBadge(card.badge)}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-[0.8rem] font-bold text-[var(--text-primary)] leading-snug break-words">
+                          {card.title}
+                        </p>
+
+                        {card.subtitle && (
+                          <p className="text-[0.68rem] text-[var(--text-secondary)] leading-relaxed break-words">
+                            {card.subtitle}
+                          </p>
+                        )}
                       </div>
-                      <span className="text-[0.72rem] font-bold text-[var(--text-primary)] tracking-tight truncate">
-                        PELITA AI
+                    ))}
+
+                    <div className="flex items-start gap-2 text-xs text-[var(--text-primary)] min-w-0">
+                      {clarifData &&
+                      !(
+                        watUi?.done ||
+                        watUi?.cancelled ||
+                        nutUi?.done ||
+                        nutUi?.cancelled ||
+                        finUi?.done ||
+                        finUi?.cancelled ||
+                        schUi?.done ||
+                        schUi?.cancelled
+                      ) ? (
+                        <HelpCircle className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0 mt-0.5" />
+                      ) : hasRichContent ? (
+                        <Check className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0 mt-0.5" />
+                      ) : null}
+                      <span className="font-medium leading-relaxed whitespace-pre-wrap break-words min-w-0 flex-1">
+                        {msg.text}
                       </span>
                     </div>
-                    <span className="text-[0.6rem] text-[var(--text-muted)] shrink-0">
-                      {msg.time}
-                    </span>
-                  </div>
 
-                  {visibleCards.map((card, idx) => (
-                    <div
-                      key={idx}
-                      className="w-full min-w-0 bg-[var(--surface)] border border-[var(--border-surface)] rounded-xl p-3 flex flex-col gap-1.5 overflow-hidden"
-                    >
-                      <div className="flex items-center justify-between gap-2 min-w-0">
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[0.6rem] font-semibold text-[var(--text-secondary)] shrink-0">
-                          {card.domain === "nutrition" && (
-                            <>
-                              <Apple className="w-3 h-3 text-[var(--icon-important)]" />
-                              <span>Nutrition</span>
-                            </>
-                          )}
-                          {card.domain === "finance" && (
-                            <>
-                              <Wallet className="w-3 h-3 text-[var(--icon-important)]" />
-                              <span>Finance</span>
-                            </>
-                          )}
-                          {card.domain === "schedule" && (
-                            <>
-                              <Calendar className="w-3 h-3 text-[var(--icon-important)]" />
-                              <span>Schedule</span>
-                            </>
-                          )}
-                        </span>
-
-                        {card.badge && (
-                          <span className="text-[0.6rem] px-2 py-0.5 rounded-full border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[var(--text-secondary)] font-semibold truncate max-w-[135px]">
-                            {formatCompactBadge(card.badge)}
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-[0.8rem] font-bold text-[var(--text-primary)] leading-snug break-words">
-                        {card.title}
-                      </p>
-
-                      {card.subtitle && (
-                        <p className="text-[0.68rem] text-[var(--text-secondary)] leading-relaxed break-words">
-                          {card.subtitle}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-
-                  <div className="flex items-start gap-2 text-xs text-[var(--text-primary)] min-w-0">
+                    {/* =========================================================
+                        INTERACTIVE CLARIFICATION CARD 0: WATER / DRINK AMOUNT
+                       ========================================================= */}
                     {clarifData &&
-                    !(
-                      watUi?.done ||
-                      watUi?.cancelled ||
-                      nutUi?.done ||
-                      nutUi?.cancelled ||
-                      finUi?.done ||
-                      finUi?.cancelled ||
-                      schUi?.done ||
-                      schUi?.cancelled
-                    ) ? (
-                      <HelpCircle className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0 mt-0.5" />
-                    ) : (
-                      <Check className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0 mt-0.5" />
-                    )}
-                    <span className="font-medium leading-relaxed whitespace-pre-wrap break-words min-w-0 flex-1">
-                      {msg.text}
-                    </span>
-                  </div>
-
-                  {/* =========================================================
-                      INTERACTIVE CLARIFICATION CARD 0: WATER / DRINK AMOUNT
-                     ========================================================= */}
-                  {clarifData &&
-                    clarifData.kind === "water_clarification" &&
-                    watUi && (
-                      <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 overflow-hidden">
-                        {watUi.done ? (
-                          <p className="text-[0.68rem] text-[var(--text-secondary)] font-medium">
-                            ✓ Water intake amount confirmed and saved.
-                          </p>
-                        ) : watUi.cancelled ? (
-                          <p className="text-[0.68rem] text-[var(--text-muted)] font-medium">
-                            ✕ Cancelled — water intake was not saved to
-                            database.
-                          </p>
-                        ) : (
-                          <>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <Droplets className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
-                              <span className="text-xs font-bold text-[var(--text-primary)] truncate">
-                                How much {clarifData.detectedDrinkName}?
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-1">
-                              {[
-                                { id: "glasses", label: "By Glass" },
-                                { id: "volume", label: "Bottle / Liter" },
-                                { id: "custom", label: "Custom ml" },
-                              ].map((m) => (
-                                <button
-                                  key={m.id}
-                                  type="button"
-                                  onClick={() =>
-                                    setWaterClarifState((prev) => ({
-                                      ...prev,
-                                      [msg.id]: {
-                                        ...watUi,
-                                        mode: m.id as
-                                          | "glasses"
-                                          | "volume"
-                                          | "custom",
-                                      },
-                                    }))
-                                  }
-                                  className={`py-1 px-2 rounded-lg text-[0.65rem] font-semibold border cursor-pointer transition ${
-                                    watUi.mode === m.id
-                                      ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                      : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
-                                  }`}
-                                >
-                                  {m.label}
-                                </button>
-                              ))}
-                            </div>
-
-                            {watUi.mode === "glasses" && (
-                              <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 p-2.5 flex flex-col gap-2">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                    How many glasses?
-                                  </span>
-                                  <div className="flex items-center gap-1">
-                                    {[1, 2, 3, 4].map((g) => (
-                                      <button
-                                        key={g}
-                                        type="button"
-                                        onClick={() =>
-                                          setWaterClarifState((prev) => ({
-                                            ...prev,
-                                            [msg.id]: {
-                                              ...watUi,
-                                              glassesCount: g,
-                                            },
-                                          }))
-                                        }
-                                        className={`w-6 h-6 rounded text-[0.65rem] font-bold border cursor-pointer ${
-                                          watUi.glassesCount === g
-                                            ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                            : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
-                                        }`}
-                                      >
-                                        {g}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setWaterClarifState((prev) => ({
-                                        ...prev,
-                                        [msg.id]: {
-                                          ...watUi,
-                                          glassSize: "small",
-                                        },
-                                      }))
-                                    }
-                                    className={`py-1 px-2 rounded text-[0.63rem] font-semibold border cursor-pointer ${
-                                      watUi.glassSize === "small"
-                                        ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                        : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
-                                    }`}
-                                  >
-                                    Small Glass (200ml)
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setWaterClarifState((prev) => ({
-                                        ...prev,
-                                        [msg.id]: {
-                                          ...watUi,
-                                          glassSize: "large",
-                                        },
-                                      }))
-                                    }
-                                    className={`py-1 px-2 rounded text-[0.63rem] font-semibold border cursor-pointer ${
-                                      watUi.glassSize === "large"
-                                        ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                        : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
-                                    }`}
-                                  >
-                                    Large Glass (350ml)
-                                  </button>
-                                </div>
+                      clarifData.kind === "water_clarification" &&
+                      watUi && (
+                        <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 overflow-hidden">
+                          {watUi.done ? (
+                            <p className="text-[0.68rem] text-[var(--text-secondary)] font-medium">
+                              ✓ Water intake amount confirmed and saved.
+                            </p>
+                          ) : watUi.cancelled ? (
+                            <p className="text-[0.68rem] text-[var(--text-muted)] font-medium">
+                              ✕ Cancelled — water intake was not saved to
+                              database.
+                            </p>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Droplets className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
+                                <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                                  How much {clarifData.detectedDrinkName}?
+                                </span>
                               </div>
-                            )}
 
-                            {watUi.mode === "volume" && (
-                              <div className="flex flex-wrap gap-1">
+                              <div className="grid grid-cols-3 gap-1">
                                 {[
-                                  { ml: 250, label: "250 ml" },
-                                  { ml: 500, label: "500 ml (1/2 L)" },
-                                  { ml: 600, label: "600 ml (Bottle)" },
-                                  { ml: 1000, label: "1 Liter" },
-                                  { ml: 1500, label: "1.5 Liters" },
-                                ].map((v) => (
+                                  { id: "glasses", label: "By Glass" },
+                                  { id: "volume", label: "Bottle / Liter" },
+                                  { id: "custom", label: "Custom ml" },
+                                ].map((m) => (
                                   <button
-                                    key={v.ml}
+                                    key={m.id}
                                     type="button"
                                     onClick={() =>
                                       setWaterClarifState((prev) => ({
                                         ...prev,
                                         [msg.id]: {
                                           ...watUi,
-                                          volumePresetMl: v.ml,
+                                          mode: m.id as
+                                            | "glasses"
+                                            | "volume"
+                                            | "custom",
                                         },
                                       }))
                                     }
-                                    className={`px-2 py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer ${
-                                      watUi.volumePresetMl === v.ml
+                                    className={`py-1 px-2 rounded-lg text-[0.65rem] font-semibold border cursor-pointer transition ${
+                                      watUi.mode === m.id
                                         ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
                                         : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
                                     }`}
                                   >
-                                    {v.label}
+                                    {m.label}
                                   </button>
                                 ))}
                               </div>
-                            )}
 
-                            {watUi.mode === "custom" && (
-                              <input
-                                type="number"
-                                min={50}
-                                step={50}
-                                value={watUi.customMlText}
-                                onChange={(e) =>
-                                  setWaterClarifState((prev) => ({
-                                    ...prev,
-                                    [msg.id]: {
-                                      ...watUi,
-                                      customMlText: e.target.value,
-                                    },
-                                  }))
-                                }
-                                placeholder="Enter volume in ml (e.g., 450)"
-                                className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs text-[var(--text-primary)] outline-none"
-                              />
-                            )}
-
-                            <div className="flex items-center gap-1.5 pt-1">
-                              <button
-                                type="button"
-                                disabled={watUi.submitting}
-                                onClick={() =>
-                                  handleSubmitWaterClarification(
-                                    msg.id,
-                                    clarifData
-                                  )
-                                }
-                                className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
-                              >
-                                {watUi.submitting
-                                  ? "Logging..."
-                                  : "Save Water Intake"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={watUi.submitting}
-                                onClick={() =>
-                                  handleCancelClarificationSession(
-                                    msg.id,
-                                    "water_clarification"
-                                  )
-                                }
-                                className="py-1.5 px-3 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition disabled:opacity-50"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-
-                  {/* =========================================================
-                      INTERACTIVE CLARIFICATION CARD 1: NUTRITION + NOTE ("WITHOUT RICE")
-                     ========================================================= */}
-                  {clarifData &&
-                    clarifData.kind === "nutrition_clarification" &&
-                    nutUi && (
-                      <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 overflow-hidden">
-                        {nutUi.done ? (
-                          <p className="text-[0.68rem] text-[var(--text-secondary)] font-medium">
-                            ✓ Details for{" "}
-                            <span className="font-semibold text-[var(--text-primary)]">
-                              {nutUi.foodNameInput ||
-                                clarifData.detectedFoodName}
-                            </span>{" "}
-                            saved to Nutrition.
-                          </p>
-                        ) : nutUi.cancelled ? (
-                          <p className="text-[0.68rem] text-[var(--text-muted)] font-medium">
-                            ✕ Cancelled — meal was not saved to database.
-                          </p>
-                        ) : (
-                          <>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <Utensils className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
-                              <span className="text-xs font-bold text-[var(--text-primary)] truncate">
-                                {clarifData.isFromPhoto
-                                  ? "Review Dish & Add Note"
-                                  : `Meal Details: ${clarifData.detectedFoodName}`}
-                              </span>
-                            </div>
-
-                            {/* Editable Dish Name (shown for photos or unclear images) */}
-                            {(clarifData.isFromPhoto ||
-                              clarifData.isUnclearPhoto) && (
-                              <div className="flex flex-col gap-1">
-                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                  Dish Name
-                                </span>
-                                <input
-                                  type="text"
-                                  value={nutUi.foodNameInput}
-                                  onChange={(e) =>
-                                    setNutritionClarifState((prev) => ({
-                                      ...prev,
-                                      [msg.id]: {
-                                        ...nutUi,
-                                        foodNameInput: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                  placeholder="e.g., Grilled Squid / Fried Rice"
-                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
-                                />
-                              </div>
-                            )}
-
-                            {/* User Note / Correction Field (e.g. "Without rice / tanpa nasi") */}
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)] flex items-center gap-1">
-                                <MessageSquarePlus className="w-3 h-3 text-[var(--icon-important)]" />
-                                <span>
-                                  Note / Correction (e.g., &quot;Without
-                                  rice&quot;)
-                                </span>
-                              </span>
-                              <input
-                                type="text"
-                                value={nutUi.userNoteInput}
-                                onChange={(e) =>
-                                  setNutritionClarifState((prev) => ({
-                                    ...prev,
-                                    [msg.id]: {
-                                      ...nutUi,
-                                      userNoteInput: e.target.value,
-                                    },
-                                  }))
-                                }
-                                placeholder="Add note: Without rice / tanpa nasi, less oil..."
-                                className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs text-[var(--text-primary)] outline-none"
-                              />
-                              <div className="flex flex-wrap gap-1 mt-0.5">
-                                {[
-                                  "Without rice (Tanpa nasi)",
-                                  "Extra rice",
-                                  "No sugar",
-                                ].map((quickNote) => {
-                                  const isSelected = nutUi.userNoteInput
-                                    .toLowerCase()
-                                    .includes(quickNote.toLowerCase());
-                                  return (
-                                    <button
-                                      key={quickNote}
-                                      type="button"
-                                      onClick={() =>
-                                        setNutritionClarifState((prev) => ({
-                                          ...prev,
-                                          [msg.id]: {
-                                            ...nutUi,
-                                            userNoteInput: isSelected
-                                              ? ""
-                                              : quickNote,
-                                          },
-                                        }))
-                                      }
-                                      className={`px-2 py-0.5 rounded-md text-[0.6rem] font-semibold border cursor-pointer transition ${
-                                        isSelected
-                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
-                                      }`}
-                                    >
-                                      {quickNote}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.68rem] font-semibold text-[var(--text-secondary)]">
-                                Portion / Weight
-                              </span>
-                              <div className="flex flex-wrap gap-1">
-                                {[
-                                  "1 Serving",
-                                  "1/2 Serving",
-                                  "100g",
-                                  "150g",
-                                  "200g",
-                                  "custom",
-                                ].map((opt) => (
-                                  <button
-                                    key={opt}
-                                    type="button"
-                                    onClick={() =>
-                                      setNutritionClarifState((prev) => ({
-                                        ...prev,
-                                        [msg.id]: {
-                                          ...nutUi,
-                                          portionChoice: opt,
-                                        },
-                                      }))
-                                    }
-                                    className={`px-2 py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer transition ${
-                                      nutUi.portionChoice === opt
-                                        ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                        : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
-                                    }`}
-                                  >
-                                    {opt === "custom" ? "Custom" : opt}
-                                  </button>
-                                ))}
-                              </div>
-                              {nutUi.portionChoice === "custom" && (
-                                <input
-                                  type="text"
-                                  value={nutUi.customPortionText}
-                                  onChange={(e) =>
-                                    setNutritionClarifState((prev) => ({
-                                      ...prev,
-                                      [msg.id]: {
-                                        ...nutUi,
-                                        customPortionText: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                  placeholder="Type portion/grams (e.g., 250g / 2 pieces)"
-                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs text-[var(--text-primary)] outline-none mt-0.5"
-                                />
-                              )}
-                            </div>
-
-                            {clarifData.needsPoultryPart && (
-                              <div className="flex flex-col gap-1 pt-2 border-t border-[var(--border-surface)]">
-                                <span className="text-[0.68rem] font-semibold text-[var(--text-secondary)]">
-                                  {clarifData.poultryType === "duck"
-                                    ? "Duck"
-                                    : "Chicken"}{" "}
-                                  Part
-                                </span>
-                                <div className="flex flex-wrap gap-1">
-                                  {[
-                                    "Breast",
-                                    "Thigh",
-                                    "Drumstick",
-                                    "Wing",
-                                    "custom",
-                                  ].map((part) => (
-                                    <button
-                                      key={part}
-                                      type="button"
-                                      onClick={() =>
-                                        setNutritionClarifState((prev) => ({
-                                          ...prev,
-                                          [msg.id]: {
-                                            ...nutUi,
-                                            partChoice: part,
-                                          },
-                                        }))
-                                      }
-                                      className={`px-2 py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer transition ${
-                                        nutUi.partChoice === part
-                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
-                                      }`}
-                                    >
-                                      {part === "custom" ? "Custom" : part}
-                                    </button>
-                                  ))}
-                                </div>
-                                {nutUi.partChoice === "custom" && (
-                                  <input
-                                    type="text"
-                                    value={nutUi.customPartText}
-                                    onChange={(e) =>
-                                      setNutritionClarifState((prev) => ({
-                                        ...prev,
-                                        [msg.id]: {
-                                          ...nutUi,
-                                          customPartText: e.target.value,
-                                        },
-                                      }))
-                                    }
-                                    placeholder="Type part (e.g., Skinless breast)..."
-                                    className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs text-[var(--text-primary)] outline-none mt-0.5"
-                                  />
-                                )}
-                              </div>
-                            )}
-
-                            <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--border-surface)]">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-[0.68rem] font-semibold text-[var(--text-secondary)] flex items-center gap-1">
-                                  <Droplets className="w-3 h-3 text-[var(--icon-important)]" />
-                                  <span>Include a drink?</span>
-                                </span>
-                                <div className="grid grid-cols-2 gap-1 w-36">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setNutritionClarifState((prev) => ({
-                                        ...prev,
-                                        [msg.id]: {
-                                          ...nutUi,
-                                          drinkStatus: "yes",
-                                        },
-                                      }))
-                                    }
-                                    className={`py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer ${
-                                      nutUi.drinkStatus === "yes"
-                                        ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                        : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
-                                    }`}
-                                  >
-                                    Yes
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setNutritionClarifState((prev) => ({
-                                        ...prev,
-                                        [msg.id]: {
-                                          ...nutUi,
-                                          drinkStatus: "no",
-                                        },
-                                      }))
-                                    }
-                                    className={`py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer ${
-                                      nutUi.drinkStatus === "no"
-                                        ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                        : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
-                                    }`}
-                                  >
-                                    No
-                                  </button>
-                                </div>
-                              </div>
-
-                              {nutUi.drinkStatus === "yes" && (
-                                <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 p-2 flex flex-col gap-1.5">
+                              {watUi.mode === "glasses" && (
+                                <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 p-2.5 flex flex-col gap-2">
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[0.65rem] text-[var(--text-secondary)]">
-                                      Glasses
+                                    <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                      How many glasses?
                                     </span>
                                     <div className="flex items-center gap-1">
                                       {[1, 2, 3, 4].map((g) => (
@@ -3138,16 +2792,16 @@ export function AiChatPanel({
                                           key={g}
                                           type="button"
                                           onClick={() =>
-                                            setNutritionClarifState((prev) => ({
+                                            setWaterClarifState((prev) => ({
                                               ...prev,
                                               [msg.id]: {
-                                                ...nutUi,
-                                                drinkGlasses: g,
+                                                ...watUi,
+                                                glassesCount: g,
                                               },
                                             }))
                                           }
                                           className={`w-6 h-6 rounded text-[0.65rem] font-bold border cursor-pointer ${
-                                            nutUi.drinkGlasses === g
+                                            watUi.glassesCount === g
                                               ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
                                               : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
                                           }`}
@@ -3162,16 +2816,16 @@ export function AiChatPanel({
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        setNutritionClarifState((prev) => ({
+                                        setWaterClarifState((prev) => ({
                                           ...prev,
                                           [msg.id]: {
-                                            ...nutUi,
-                                            drinkGlassSize: "small",
+                                            ...watUi,
+                                            glassSize: "small",
                                           },
                                         }))
                                       }
                                       className={`py-1 px-2 rounded text-[0.63rem] font-semibold border cursor-pointer ${
-                                        nutUi.drinkGlassSize === "small"
+                                        watUi.glassSize === "small"
                                           ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
                                           : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
                                       }`}
@@ -3181,16 +2835,16 @@ export function AiChatPanel({
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        setNutritionClarifState((prev) => ({
+                                        setWaterClarifState((prev) => ({
                                           ...prev,
                                           [msg.id]: {
-                                            ...nutUi,
-                                            drinkGlassSize: "large",
+                                            ...watUi,
+                                            glassSize: "large",
                                           },
                                         }))
                                       }
                                       className={`py-1 px-2 rounded text-[0.63rem] font-semibold border cursor-pointer ${
-                                        nutUi.drinkGlassSize === "large"
+                                        watUi.glassSize === "large"
                                           ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
                                           : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
                                       }`}
@@ -3200,631 +2854,1295 @@ export function AiChatPanel({
                                   </div>
                                 </div>
                               )}
-                            </div>
 
-                            <div className="flex items-center gap-1.5 pt-1">
-                              <button
-                                type="button"
-                                disabled={nutUi.submitting}
-                                onClick={() =>
-                                  handleSubmitNutritionClarification(
-                                    msg.id,
-                                    clarifData
-                                  )
-                                }
-                                className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
-                              >
-                                {nutUi.submitting
-                                  ? "Saving..."
-                                  : "Save to Nutrition"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={nutUi.submitting}
-                                onClick={() =>
-                                  handleCancelClarificationSession(
-                                    msg.id,
-                                    "nutrition_clarification"
-                                  )
-                                }
-                                className="py-1.5 px-3 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition disabled:opacity-50"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-
-                  {/* =========================================================
-                      INTERACTIVE CLARIFICATION CARD 1.5: FINANCE / UNCLEAR RECEIPT
-                     ========================================================= */}
-                  {clarifData &&
-                    clarifData.kind === "finance_clarification" &&
-                    finUi && (
-                      <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 overflow-hidden">
-                        {finUi.done ? (
-                          <p className="text-[0.68rem] text-[var(--text-secondary)] font-medium">
-                            ✓ Receipt / transaction for{" "}
-                            <span className="font-semibold text-[var(--text-primary)]">
-                              {finUi.merchantInput || "Expense"}
-                            </span>{" "}
-                            saved to Finance.
-                          </p>
-                        ) : finUi.cancelled ? (
-                          <p className="text-[0.68rem] text-[var(--text-muted)] font-medium">
-                            ✕ Cancelled — receipt was not saved to database.
-                          </p>
-                        ) : (
-                          <>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <Receipt className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
-                              <span className="text-xs font-bold text-[var(--text-primary)] truncate">
-                                {clarifData.isUnclearReceipt
-                                  ? "Verify Unclear Receipt / Bill"
-                                  : "Complete Finance Details"}
-                              </span>
-                            </div>
-
-                            {clarifData.isUnclearReceipt &&
-                              clarifData.unclearReason && (
-                                <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] p-2 flex items-start gap-1.5">
-                                  <AlertCircle className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0 mt-0.5" />
-                                  <p className="text-[0.64rem] text-[var(--text-secondary)] leading-snug">
-                                    {clarifData.unclearReason}
-                                  </p>
-                                </div>
-                              )}
-
-                            {clarifData.receiptItems &&
-                              clarifData.receiptItems.length > 0 && (
-                                <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-2 flex flex-col gap-1">
-                                  <span className="text-[0.62rem] font-bold text-[var(--text-secondary)]">
-                                    Detected Items on Receipt:
-                                  </span>
-                                  {clarifData.receiptItems.map((it, idx) => (
-                                    <div
-                                      key={idx}
-                                      className="flex items-center justify-between text-[0.64rem] text-[var(--text-primary)] gap-2"
+                              {watUi.mode === "volume" && (
+                                <div className="flex flex-wrap gap-1">
+                                  {[
+                                    { ml: 250, label: "250 ml" },
+                                    { ml: 500, label: "500 ml (1/2 L)" },
+                                    { ml: 600, label: "600 ml (Bottle)" },
+                                    { ml: 1000, label: "1 Liter" },
+                                    { ml: 1500, label: "1.5 Liters" },
+                                  ].map((v) => (
+                                    <button
+                                      key={v.ml}
+                                      type="button"
+                                      onClick={() =>
+                                        setWaterClarifState((prev) => ({
+                                          ...prev,
+                                          [msg.id]: {
+                                            ...watUi,
+                                            volumePresetMl: v.ml,
+                                          },
+                                        }))
+                                      }
+                                      className={`px-2 py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer ${
+                                        watUi.volumePresetMl === v.ml
+                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+                                      }`}
                                     >
-                                      <span className="truncate">
-                                        {it.qty}x {it.name}
-                                      </span>
-                                      <span className="font-semibold shrink-0">
-                                        Rp{" "}
-                                        {new Intl.NumberFormat("id-ID").format(
-                                          it.subtotalIdr
-                                        )}
-                                      </span>
-                                    </div>
+                                      {v.label}
+                                    </button>
                                   ))}
                                 </div>
                               )}
 
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                Merchant / Bill Name
-                              </span>
-                              <input
-                                type="text"
-                                value={finUi.merchantInput}
-                                onChange={(e) =>
-                                  setFinanceClarifState((prev) => ({
-                                    ...prev,
-                                    [msg.id]: {
-                                      ...finUi,
-                                      merchantInput: e.target.value,
-                                    },
-                                  }))
-                                }
-                                placeholder="e.g., Indomaret, Starbucks, PLN Bill"
-                                className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
-                              />
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                Total Amount (IDR)
-                              </span>
-                              <div className="relative flex items-center">
-                                <span className="absolute left-2.5 text-xs font-bold text-[var(--text-muted)]">
-                                  Rp
-                                </span>
+                              {watUi.mode === "custom" && (
                                 <input
                                   type="number"
-                                  min={500}
-                                  step={500}
-                                  value={finUi.amountInput}
+                                  min={50}
+                                  step={50}
+                                  value={watUi.customMlText}
+                                  onChange={(e) =>
+                                    setWaterClarifState((prev) => ({
+                                      ...prev,
+                                      [msg.id]: {
+                                        ...watUi,
+                                        customMlText: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  placeholder="Enter volume in ml (e.g., 450)"
+                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs text-[var(--text-primary)] outline-none"
+                                />
+                              )}
+
+                              <div className="flex items-center gap-1.5 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={watUi.submitting}
+                                  onClick={() =>
+                                    handleSubmitWaterClarification(
+                                      msg.id,
+                                      clarifData
+                                    )
+                                  }
+                                  className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+                                >
+                                  {watUi.submitting
+                                    ? "Logging..."
+                                    : "Save Water Intake"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={watUi.submitting}
+                                  onClick={() =>
+                                    handleCancelClarificationSession(
+                                      msg.id,
+                                      "water_clarification"
+                                    )
+                                  }
+                                  className="py-1.5 px-3 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition disabled:opacity-50"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                    {/* =========================================================
+                        INTERACTIVE CLARIFICATION CARD 1: MULTI-ITEM TKPI NUTRITION
+                       ========================================================= */}
+                    {clarifData &&
+                      clarifData.kind === "nutrition_clarification" &&
+                      nutUi && (
+                        <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 overflow-hidden">
+                          {nutUi.done ? (
+                            <p className="text-[0.68rem] text-[var(--text-secondary)] font-medium">
+                              ✓ Details for{" "}
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                {nutUi.foodNameInput ||
+                                  clarifData.detectedFoodName}
+                              </span>{" "}
+                              saved to Nutrition.
+                            </p>
+                          ) : nutUi.cancelled ? (
+                            <p className="text-[0.68rem] text-[var(--text-muted)] font-medium">
+                              ✕ Cancelled — meal was not saved to database.
+                            </p>
+                          ) : (
+                            <>
+                              <div className="flex items-center justify-between gap-2 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <Utensils className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
+                                  <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                                    {clarifData.isFromPhoto
+                                      ? "Review Detected Meal"
+                                      : `Meal Details: ${clarifData.detectedFoodName}`}
+                                  </span>
+                                </div>
+                                {(clarifData.isEstimate ||
+                                  clarifData.isFromPhoto) && (
+                                  <span className="px-2 py-0.5 rounded-full border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[0.58rem] font-bold text-[var(--text-secondary)] shrink-0">
+                                    Estimate
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Live Deterministic TKPI Nutrition Summary Bar (0ms update) */}
+                              {liveNutPreview && (
+                                <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)]/70 p-2 flex flex-col gap-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[0.68rem] font-bold text-[var(--text-primary)]">
+                                      ~
+                                      {Math.round(
+                                        liveNutPreview.totals.calories
+                                      )}{" "}
+                                      kcal
+                                    </span>
+                                    <span className="text-[0.58rem] font-semibold text-[var(--text-muted)]">
+                                      Live TKPI Calc
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[0.61rem] text-[var(--text-secondary)]">
+                                    <span>
+                                      P:{" "}
+                                      <strong className="text-[var(--text-primary)]">
+                                        {liveNutPreview.totals.proteinG}g
+                                      </strong>
+                                    </span>
+                                    <span>
+                                      C:{" "}
+                                      <strong className="text-[var(--text-primary)]">
+                                        {liveNutPreview.totals.carbsG}g
+                                      </strong>
+                                    </span>
+                                    <span>
+                                      F:{" "}
+                                      <strong className="text-[var(--text-primary)]">
+                                        {liveNutPreview.totals.fatG}g
+                                      </strong>
+                                    </span>
+                                    <span>
+                                      Fiber: {liveNutPreview.totals.fiberG}g
+                                    </span>
+                                    <span>
+                                      Sugar: {liveNutPreview.totals.sugarG}g
+                                    </span>
+                                    <span>
+                                      Na: {liveNutPreview.totals.sodiumMg}mg
+                                    </span>
+                                    {liveNutPreview.totals.waterMl > 0 && (
+                                      <span>
+                                        Water: {liveNutPreview.totals.waterMl}ml
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Editable Dish Name */}
+                              {(clarifData.isFromPhoto ||
+                                clarifData.isUnclearPhoto) && (
+                                <div className="flex flex-col gap-1">
+                                  <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                    Dish Name
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={nutUi.foodNameInput}
+                                    onChange={(e) =>
+                                      setNutritionClarifState((prev) => ({
+                                        ...prev,
+                                        [msg.id]: {
+                                          ...nutUi,
+                                          foodNameInput: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder="e.g., Ketoprak / Nasi Ayam Goreng"
+                                    className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
+                                  />
+                                </div>
+                              )}
+
+                              {/* Detected Multi-Item Checklist (Toggle & Adjust Grams without AI call) */}
+                              {nutUi.components.length > 0 && (
+                                <div className="flex flex-col gap-1.5">
+                                  <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                    Detected Items (uncheck to exclude)
+                                  </span>
+                                  <div className="flex flex-col gap-1">
+                                    {nutUi.components.map((comp) => (
+                                      <div
+                                        key={comp.id}
+                                        className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 transition ${
+                                          comp.enabled
+                                            ? "border-[var(--border-surface)] bg-[var(--bg-supporting)]/50"
+                                            : "border-[var(--border-surface)] bg-transparent opacity-50"
+                                        }`}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setNutritionClarifState((prev) => ({
+                                              ...prev,
+                                              [msg.id]: {
+                                                ...nutUi,
+                                                components:
+                                                  nutUi.components.map((c) =>
+                                                    c.id === comp.id
+                                                      ? {
+                                                          ...c,
+                                                          enabled: !c.enabled,
+                                                        }
+                                                      : c
+                                                  ),
+                                              },
+                                            }))
+                                          }
+                                          className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                                        >
+                                          <span
+                                            className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                                              comp.enabled
+                                                ? "bg-[var(--action-primary)] border-[var(--action-primary)] text-[var(--action-primary-text)]"
+                                                : "border-[var(--border-input)] bg-[var(--surface)]"
+                                            }`}
+                                          >
+                                            {comp.enabled && (
+                                              <Check className="w-2.5 h-2.5" />
+                                            )}
+                                          </span>
+                                          <div className="min-w-0 flex-1">
+                                            <p
+                                              className={`text-[0.68rem] font-semibold truncate ${
+                                                comp.enabled
+                                                  ? "text-[var(--text-primary)]"
+                                                  : "line-through text-[var(--text-muted)]"
+                                              }`}
+                                            >
+                                              {comp.name}
+                                            </p>
+                                            <p className="text-[0.56rem] text-[var(--text-muted)] truncate">
+                                              {comp.source === "tkpi"
+                                                ? "TKPI DB"
+                                                : comp.source === "catalog"
+                                                ? "Food DB"
+                                                : comp.source === "custom"
+                                                ? "Custom Food"
+                                                : "AI Estimate"}
+                                            </p>
+                                          </div>
+                                        </button>
+
+                                        <div className="flex items-center gap-1 shrink-0">
+                                          <button
+                                            type="button"
+                                            disabled={!comp.enabled}
+                                            onClick={() =>
+                                              setNutritionClarifState(
+                                                (prev) => ({
+                                                  ...prev,
+                                                  [msg.id]: {
+                                                    ...nutUi,
+                                                    components:
+                                                      nutUi.components.map(
+                                                        (c) =>
+                                                          c.id === comp.id
+                                                            ? {
+                                                                ...c,
+                                                                estimatedGrams:
+                                                                  Math.max(
+                                                                    5,
+                                                                    c.estimatedGrams -
+                                                                      10
+                                                                  ),
+                                                              }
+                                                            : c
+                                                      ),
+                                                  },
+                                                })
+                                              )
+                                            }
+                                            className="w-5 h-5 rounded border border-[var(--border-surface)] bg-[var(--surface)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
+                                            aria-label={`Decrease ${comp.name} grams`}
+                                          >
+                                            <Minus className="w-2.5 h-2.5" />
+                                          </button>
+                                          <span className="text-[0.64rem] font-mono font-semibold text-[var(--text-primary)] w-10 text-center">
+                                            {comp.estimatedGrams}g
+                                          </span>
+                                          <button
+                                            type="button"
+                                            disabled={!comp.enabled}
+                                            onClick={() =>
+                                              setNutritionClarifState(
+                                                (prev) => ({
+                                                  ...prev,
+                                                  [msg.id]: {
+                                                    ...nutUi,
+                                                    components:
+                                                      nutUi.components.map(
+                                                        (c) =>
+                                                          c.id === comp.id
+                                                            ? {
+                                                                ...c,
+                                                                estimatedGrams:
+                                                                  Math.min(
+                                                                    1000,
+                                                                    c.estimatedGrams +
+                                                                      10
+                                                                  ),
+                                                              }
+                                                            : c
+                                                      ),
+                                                  },
+                                                })
+                                              )
+                                            }
+                                            className="w-5 h-5 rounded border border-[var(--border-surface)] bg-[var(--surface)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-40"
+                                            aria-label={`Increase ${comp.name} grams`}
+                                          >
+                                            <Plus className="w-2.5 h-2.5" />
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Portion Scale — 1 Baris Bersih + Toggle Custom opsional */}
+                              <div className="flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[0.68rem] font-semibold text-[var(--text-secondary)]">
+                                    Portion Size
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setNutritionClarifState((prev) => ({
+                                        ...prev,
+                                        [msg.id]: {
+                                          ...nutUi,
+                                          portionChoice:
+                                            nutUi.portionChoice === "custom"
+                                              ? "Medium (Sedang)"
+                                              : "custom",
+                                        },
+                                      }))
+                                    }
+                                    className="text-[0.64rem] font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition"
+                                  >
+                                    {nutUi.portionChoice === "custom"
+                                      ? "Use preset"
+                                      : "Custom g"}
+                                  </button>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-1.5">
+                                  {[
+                                    {
+                                      id: "Small (Sedikit)",
+                                      label: "Small (0.7x)",
+                                    },
+                                    {
+                                      id: "Medium (Sedang)",
+                                      label: "Medium (1x)",
+                                    },
+                                    {
+                                      id: "Large (Banyak)",
+                                      label: "Large (1.4x)",
+                                    },
+                                  ].map((opt) => (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setNutritionClarifState((prev) => ({
+                                          ...prev,
+                                          [msg.id]: {
+                                            ...nutUi,
+                                            portionChoice: opt.id,
+                                          },
+                                        }))
+                                      }
+                                      className={`py-1.5 px-1.5 rounded-lg text-[0.65rem] font-semibold border cursor-pointer transition truncate ${
+                                        nutUi.portionChoice === opt.id
+                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                {nutUi.portionChoice === "custom" && (
+                                  <input
+                                    type="text"
+                                    value={nutUi.customPortionText}
+                                    onChange={(e) =>
+                                      setNutritionClarifState((prev) => ({
+                                        ...prev,
+                                        [msg.id]: {
+                                          ...nutUi,
+                                          customPortionText: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder="e.g., 250g or 1.5 servings"
+                                    className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs text-[var(--text-primary)] outline-none"
+                                  />
+                                )}
+                              </div>
+
+                              {/* User Note / Correction — Polos tanpa chip template */}
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)] flex items-center gap-1">
+                                  <MessageSquarePlus className="w-3 h-3 text-[var(--icon-important)]" />
+                                  <span>Note / Correction (Optional)</span>
+                                </span>
+                                <input
+                                  type="text"
+                                  value={nutUi.userNoteInput}
+                                  onChange={(e) =>
+                                    setNutritionClarifState((prev) => ({
+                                      ...prev,
+                                      [msg.id]: {
+                                        ...nutUi,
+                                        userNoteInput: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  placeholder="e.g., Without rice, less oil, no sugar..."
+                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs text-[var(--text-primary)] outline-none"
+                                />
+                              </div>
+
+                              {clarifData.needsPoultryPart && (
+                                <div className="flex flex-col gap-1 pt-2 border-t border-[var(--border-surface)]">
+                                  <span className="text-[0.68rem] font-semibold text-[var(--text-secondary)]">
+                                    {clarifData.poultryType === "duck"
+                                      ? "Duck"
+                                      : "Chicken"}{" "}
+                                    Part
+                                  </span>
+                                  <div className="flex flex-wrap gap-1">
+                                    {[
+                                      "Breast",
+                                      "Thigh",
+                                      "Drumstick",
+                                      "Wing",
+                                      "custom",
+                                    ].map((part) => (
+                                      <button
+                                        key={part}
+                                        type="button"
+                                        onClick={() =>
+                                          setNutritionClarifState((prev) => ({
+                                            ...prev,
+                                            [msg.id]: {
+                                              ...nutUi,
+                                              partChoice: part,
+                                            },
+                                          }))
+                                        }
+                                        className={`px-2 py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer transition ${
+                                          nutUi.partChoice === part
+                                            ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                            : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
+                                        }`}
+                                      >
+                                        {part === "custom" ? "Custom" : part}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  {nutUi.partChoice === "custom" && (
+                                    <input
+                                      type="text"
+                                      value={nutUi.customPartText}
+                                      onChange={(e) =>
+                                        setNutritionClarifState((prev) => ({
+                                          ...prev,
+                                          [msg.id]: {
+                                            ...nutUi,
+                                            customPartText: e.target.value,
+                                          },
+                                        }))
+                                      }
+                                      placeholder="Type part (e.g., Skinless breast)..."
+                                      className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs text-[var(--text-primary)] outline-none mt-0.5"
+                                    />
+                                  )}
+                                </div>
+                              )}
+
+                              {/* Include a drink? — Default No agar ringkas */}
+                              <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--border-surface)]">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[0.68rem] font-semibold text-[var(--text-secondary)] flex items-center gap-1">
+                                    <Droplets className="w-3 h-3 text-[var(--icon-important)]" />
+                                    <span>Include a drink?</span>
+                                  </span>
+                                  <div className="grid grid-cols-2 gap-1 w-32">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setNutritionClarifState((prev) => ({
+                                          ...prev,
+                                          [msg.id]: {
+                                            ...nutUi,
+                                            drinkStatus: "yes",
+                                          },
+                                        }))
+                                      }
+                                      className={`py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer ${
+                                        nutUi.drinkStatus === "yes"
+                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+                                      }`}
+                                    >
+                                      Yes
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setNutritionClarifState((prev) => ({
+                                          ...prev,
+                                          [msg.id]: {
+                                            ...nutUi,
+                                            drinkStatus: "no",
+                                          },
+                                        }))
+                                      }
+                                      className={`py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer ${
+                                        nutUi.drinkStatus === "no"
+                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+                                      }`}
+                                    >
+                                      No
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {nutUi.drinkStatus === "yes" && (
+                                  <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 p-2 flex flex-col gap-1.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[0.65rem] text-[var(--text-secondary)]">
+                                        Glasses
+                                      </span>
+                                      <div className="flex items-center gap-1">
+                                        {[1, 2, 3, 4].map((g) => (
+                                          <button
+                                            key={g}
+                                            type="button"
+                                            onClick={() =>
+                                              setNutritionClarifState(
+                                                (prev) => ({
+                                                  ...prev,
+                                                  [msg.id]: {
+                                                    ...nutUi,
+                                                    drinkGlasses: g,
+                                                  },
+                                                })
+                                              )
+                                            }
+                                            className={`w-6 h-6 rounded text-[0.65rem] font-bold border cursor-pointer ${
+                                              nutUi.drinkGlasses === g
+                                                ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                                : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+                                            }`}
+                                          >
+                                            {g}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setNutritionClarifState((prev) => ({
+                                            ...prev,
+                                            [msg.id]: {
+                                              ...nutUi,
+                                              drinkGlassSize: "small",
+                                            },
+                                          }))
+                                        }
+                                        className={`py-1 px-2 rounded text-[0.63rem] font-semibold border cursor-pointer ${
+                                          nutUi.drinkGlassSize === "small"
+                                            ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                            : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+                                        }`}
+                                      >
+                                        Small Glass (200ml)
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setNutritionClarifState((prev) => ({
+                                            ...prev,
+                                            [msg.id]: {
+                                              ...nutUi,
+                                              drinkGlassSize: "large",
+                                            },
+                                          }))
+                                        }
+                                        className={`py-1 px-2 rounded text-[0.63rem] font-semibold border cursor-pointer ${
+                                          nutUi.drinkGlassSize === "large"
+                                            ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                            : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+                                        }`}
+                                      >
+                                        Large Glass (350ml)
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1.5 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={nutUi.submitting}
+                                  onClick={() =>
+                                    handleSubmitNutritionClarification(
+                                      msg.id,
+                                      clarifData
+                                    )
+                                  }
+                                  className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+                                >
+                                  {nutUi.submitting
+                                    ? "Saving..."
+                                    : "Save to Nutrition"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={nutUi.submitting}
+                                  onClick={() =>
+                                    handleCancelClarificationSession(
+                                      msg.id,
+                                      "nutrition_clarification"
+                                    )
+                                  }
+                                  className="py-1.5 px-3 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition disabled:opacity-50"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                    {/* =========================================================
+                        INTERACTIVE CLARIFICATION CARD 1.5: FINANCE / UNCLEAR RECEIPT
+                       ========================================================= */}
+                    {clarifData &&
+                      clarifData.kind === "finance_clarification" &&
+                      finUi && (
+                        <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 overflow-hidden">
+                          {finUi.done ? (
+                            <p className="text-[0.68rem] text-[var(--text-secondary)] font-medium">
+                              ✓ Receipt / transaction for{" "}
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                {finUi.merchantInput || "Expense"}
+                              </span>{" "}
+                              saved to Finance.
+                            </p>
+                          ) : finUi.cancelled ? (
+                            <p className="text-[0.68rem] text-[var(--text-muted)] font-medium">
+                              ✕ Cancelled — receipt was not saved to database.
+                            </p>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Receipt className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
+                                <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                                  {clarifData.isUnclearReceipt
+                                    ? "Verify Unclear Receipt / Bill"
+                                    : "Complete Finance Details"}
+                                </span>
+                              </div>
+
+                              {clarifData.isUnclearReceipt &&
+                                clarifData.unclearReason && (
+                                  <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] p-2 flex items-start gap-1.5">
+                                    <AlertCircle className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0 mt-0.5" />
+                                    <p className="text-[0.64rem] text-[var(--text-secondary)] leading-snug">
+                                      {clarifData.unclearReason}
+                                    </p>
+                                  </div>
+                                )}
+
+                              {clarifData.receiptItems &&
+                                clarifData.receiptItems.length > 0 && (
+                                  <div className="rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-2 flex flex-col gap-1">
+                                    <span className="text-[0.62rem] font-bold text-[var(--text-secondary)]">
+                                      Detected Items on Receipt:
+                                    </span>
+                                    {clarifData.receiptItems.map((it, idx) => (
+                                      <div
+                                        key={idx}
+                                        className="flex items-center justify-between text-[0.64rem] text-[var(--text-primary)] gap-2"
+                                      >
+                                        <span className="truncate">
+                                          {it.qty}x {it.name}
+                                        </span>
+                                        <span className="font-semibold shrink-0">
+                                          Rp{" "}
+                                          {new Intl.NumberFormat(
+                                            "id-ID"
+                                          ).format(it.subtotalIdr)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                  Merchant / Bill Name
+                                </span>
+                                <input
+                                  type="text"
+                                  value={finUi.merchantInput}
                                   onChange={(e) =>
                                     setFinanceClarifState((prev) => ({
                                       ...prev,
                                       [msg.id]: {
                                         ...finUi,
-                                        amountInput: e.target.value,
+                                        merchantInput: e.target.value,
                                       },
                                     }))
                                   }
-                                  placeholder="Enter total amount (e.g., 45000)"
-                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-8 pr-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
+                                  placeholder="e.g., Indomaret, Starbucks, PLN Bill"
+                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
                                 />
                               </div>
-                            </div>
 
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                Category
-                              </span>
-                              <div className="flex flex-wrap gap-1">
-                                {[
-                                  "Food & drinks",
-                                  "Shopping",
-                                  "Bills",
-                                  "Transport",
-                                  "Work / Freelance",
-                                ].map((cat) => (
-                                  <button
-                                    key={cat}
-                                    type="button"
-                                    onClick={() =>
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                  Total Amount (IDR)
+                                </span>
+                                <div className="relative flex items-center">
+                                  <span className="absolute left-2.5 text-xs font-bold text-[var(--text-muted)]">
+                                    Rp
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min={500}
+                                    step={500}
+                                    value={finUi.amountInput}
+                                    onChange={(e) =>
                                       setFinanceClarifState((prev) => ({
                                         ...prev,
                                         [msg.id]: {
                                           ...finUi,
-                                          categoryChoice: cat,
+                                          amountInput: e.target.value,
                                         },
                                       }))
                                     }
-                                    className={`px-2 py-1 rounded-lg text-[0.63rem] font-semibold border cursor-pointer transition ${
-                                      finUi.categoryChoice === cat
-                                        ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                        : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
-                                    }`}
-                                  >
-                                    {cat}
-                                  </button>
-                                ))}
+                                    placeholder="Enter total amount (e.g., 45000)"
+                                    className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-8 pr-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
+                                  />
+                                </div>
                               </div>
-                            </div>
 
-                            {clarifData.wallets &&
-                              clarifData.wallets.length > 0 && (
-                                <div className="flex flex-col gap-1">
-                                  <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                    Wallet
-                                  </span>
-                                  <div className="relative min-w-0">
-                                    <select
-                                      value={finUi.selectedWalletId}
-                                      onChange={(e) =>
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                  Category
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  {[
+                                    "Food & drinks",
+                                    "Shopping",
+                                    "Bills",
+                                    "Transport",
+                                    "Work / Freelance",
+                                  ].map((cat) => (
+                                    <button
+                                      key={cat}
+                                      type="button"
+                                      onClick={() =>
                                         setFinanceClarifState((prev) => ({
                                           ...prev,
                                           [msg.id]: {
                                             ...finUi,
-                                            selectedWalletId: e.target.value,
+                                            categoryChoice: cat,
                                           },
                                         }))
                                       }
-                                      className="w-full h-8 appearance-none rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-2.5 pr-7 text-xs font-semibold text-[var(--text-primary)] outline-none truncate"
+                                      className={`px-2 py-1 rounded-lg text-[0.63rem] font-semibold border cursor-pointer transition ${
+                                        finUi.categoryChoice === cat
+                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+                                      }`}
                                     >
-                                      {clarifData.wallets.map((w) => (
-                                        <option key={w.id} value={w.id}>
-                                          {w.name} (Rp{" "}
-                                          {new Intl.NumberFormat(
-                                            "id-ID"
-                                          ).format(w.balanceIdr)}
-                                          )
-                                        </option>
-                                      ))}
-                                    </select>
-                                    <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                  </div>
+                                      {cat}
+                                    </button>
+                                  ))}
                                 </div>
-                              )}
-
-                            <div className="flex items-center gap-1.5 pt-1">
-                              <button
-                                type="button"
-                                disabled={finUi.submitting}
-                                onClick={() =>
-                                  handleSubmitFinanceClarification(
-                                    msg.id,
-                                    clarifData
-                                  )
-                                }
-                                className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
-                              >
-                                {finUi.submitting
-                                  ? "Saving..."
-                                  : "Save Receipt to Finance"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={finUi.submitting}
-                                onClick={() =>
-                                  handleCancelClarificationSession(
-                                    msg.id,
-                                    "finance_clarification"
-                                  )
-                                }
-                                className="py-1.5 px-3 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition disabled:opacity-50"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-
-                  {/* =========================================================
-                      INTERACTIVE CLARIFICATION CARD 2: SCHEDULE / AGENDA
-                     ========================================================= */}
-                  {clarifData &&
-                    clarifData.kind === "schedule_clarification" &&
-                    schUi && (
-                      <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 overflow-hidden">
-                        {schUi.done ? (
-                          <p className="text-[0.68rem] text-[var(--text-secondary)] font-medium">
-                            ✓ Schedule{" "}
-                            <span className="font-semibold text-[var(--text-primary)]">
-                              {schUi.titleInput || clarifData.detectedTitle}
-                            </span>{" "}
-                            saved ({schUi.dateIso} ·{" "}
-                            {schUi.timeChoice === "custom"
-                              ? schUi.customTimeHm
-                              : schUi.timeChoice}{" "}
-                            WIB).
-                          </p>
-                        ) : schUi.cancelled ? (
-                          <p className="text-[0.68rem] text-[var(--text-muted)] font-medium">
-                            ✕ Cancelled — agenda was not saved to database.
-                          </p>
-                        ) : (
-                          <>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <Clock className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
-                              <span className="text-xs font-bold text-[var(--text-primary)] truncate">
-                                {clarifData.isFromScreenshot
-                                  ? "Confirm Agenda from Screenshot"
-                                  : `Schedule: ${clarifData.detectedTitle}`}
-                              </span>
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                Agenda Name
-                              </span>
-                              <input
-                                type="text"
-                                value={schUi.titleInput}
-                                onChange={(e) =>
-                                  setScheduleClarifState((prev) => ({
-                                    ...prev,
-                                    [msg.id]: {
-                                      ...schUi,
-                                      titleInput: e.target.value,
-                                    },
-                                  }))
-                                }
-                                placeholder="Agenda or meeting title"
-                                className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
-                              />
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                Date
-                              </span>
-                              <input
-                                type="date"
-                                value={schUi.dateIso}
-                                onChange={(e) =>
-                                  setScheduleClarifState((prev) => ({
-                                    ...prev,
-                                    [msg.id]: {
-                                      ...schUi,
-                                      dateIso: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-[0.7rem] font-semibold text-[var(--text-primary)] outline-none"
-                              />
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                Time (WIB)
-                              </span>
-                              <div className="flex flex-wrap gap-1">
-                                {Array.from(
-                                  new Set([
-                                    ...(clarifData.initialTimeHm
-                                      ? [clarifData.initialTimeHm]
-                                      : []),
-                                    "07:00",
-                                    "09:00",
-                                    "13:00",
-                                    "15:30",
-                                    "19:00",
-                                    "20:00",
-                                    "custom",
-                                  ])
-                                ).map((tm) => (
-                                  <button
-                                    key={tm}
-                                    type="button"
-                                    onClick={() =>
-                                      setScheduleClarifState((prev) => ({
-                                        ...prev,
-                                        [msg.id]: {
-                                          ...schUi,
-                                          timeChoice: tm,
-                                        },
-                                      }))
-                                    }
-                                    className={`px-2 py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer transition ${
-                                      schUi.timeChoice === tm
-                                        ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                        : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
-                                    }`}
-                                  >
-                                    {tm === "custom" ? "Custom" : tm}
-                                  </button>
-                                ))}
                               </div>
-                              {schUi.timeChoice === "custom" && (
+
+                              {clarifData.wallets &&
+                                clarifData.wallets.length > 0 && (
+                                  <div className="flex flex-col gap-1">
+                                    <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                      Wallet
+                                    </span>
+                                    <div className="relative min-w-0">
+                                      <select
+                                        value={finUi.selectedWalletId}
+                                        onChange={(e) =>
+                                          setFinanceClarifState((prev) => ({
+                                            ...prev,
+                                            [msg.id]: {
+                                              ...finUi,
+                                              selectedWalletId: e.target.value,
+                                            },
+                                          }))
+                                        }
+                                        className="w-full h-8 appearance-none rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-2.5 pr-7 text-xs font-semibold text-[var(--text-primary)] outline-none truncate"
+                                      >
+                                        {clarifData.wallets.map((w) => (
+                                          <option key={w.id} value={w.id}>
+                                            {w.name} (Rp{" "}
+                                            {new Intl.NumberFormat(
+                                              "id-ID"
+                                            ).format(w.balanceIdr)}
+                                            )
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                    </div>
+                                  </div>
+                                )}
+
+                              <div className="flex items-center gap-1.5 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={finUi.submitting}
+                                  onClick={() =>
+                                    handleSubmitFinanceClarification(
+                                      msg.id,
+                                      clarifData
+                                    )
+                                  }
+                                  className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+                                >
+                                  {finUi.submitting
+                                    ? "Saving..."
+                                    : "Save Receipt to Finance"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={finUi.submitting}
+                                  onClick={() =>
+                                    handleCancelClarificationSession(
+                                      msg.id,
+                                      "finance_clarification"
+                                    )
+                                  }
+                                  className="py-1.5 px-3 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition disabled:opacity-50"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                    {/* =========================================================
+                        INTERACTIVE CLARIFICATION CARD 2: SCHEDULE / AGENDA
+                       ========================================================= */}
+                    {clarifData &&
+                      clarifData.kind === "schedule_clarification" &&
+                      schUi && (
+                        <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 overflow-hidden">
+                          {schUi.done ? (
+                            <p className="text-[0.68rem] text-[var(--text-secondary)] font-medium">
+                              ✓ Schedule{" "}
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                {schUi.titleInput || clarifData.detectedTitle}
+                              </span>{" "}
+                              saved ({schUi.dateIso} ·{" "}
+                              {schUi.timeChoice === "custom"
+                                ? schUi.customTimeHm
+                                : schUi.timeChoice}{" "}
+                              WIB).
+                            </p>
+                          ) : schUi.cancelled ? (
+                            <p className="text-[0.68rem] text-[var(--text-muted)] font-medium">
+                              ✕ Cancelled — agenda was not saved to database.
+                            </p>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <Clock className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
+                                <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                                  {clarifData.isFromScreenshot
+                                    ? "Confirm Agenda from Screenshot"
+                                    : `Schedule: ${clarifData.detectedTitle}`}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                  Agenda Name
+                                </span>
                                 <input
-                                  type="time"
-                                  value={schUi.customTimeHm}
+                                  type="text"
+                                  value={schUi.titleInput}
                                   onChange={(e) =>
                                     setScheduleClarifState((prev) => ({
                                       ...prev,
                                       [msg.id]: {
                                         ...schUi,
-                                        customTimeHm: e.target.value,
+                                        titleInput: e.target.value,
                                       },
                                     }))
                                   }
-                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none mt-0.5"
+                                  placeholder="Agenda or meeting title"
+                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
                                 />
-                              )}
-                            </div>
+                              </div>
 
-                            <div className="flex flex-col gap-1">
-                              <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
-                                How Important Is This Agenda?
-                              </span>
-                              <div className="grid grid-cols-3 gap-1">
-                                {[
-                                  {
-                                    id: "not_important",
-                                    label: "Not Important",
-                                  },
-                                  { id: "important", label: "Important" },
-                                  {
-                                    id: "very_important",
-                                    label: "Very Important",
-                                  },
-                                ].map((p) => (
-                                  <button
-                                    key={p.id}
-                                    type="button"
-                                    onClick={() =>
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                  Date
+                                </span>
+                                <input
+                                  type="date"
+                                  value={schUi.dateIso}
+                                  onChange={(e) =>
+                                    setScheduleClarifState((prev) => ({
+                                      ...prev,
+                                      [msg.id]: {
+                                        ...schUi,
+                                        dateIso: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-[0.7rem] font-semibold text-[var(--text-primary)] outline-none"
+                                />
+                              </div>
+
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                  Time (WIB)
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  {Array.from(
+                                    new Set([
+                                      ...(clarifData.initialTimeHm
+                                        ? [clarifData.initialTimeHm]
+                                        : []),
+                                      "07:00",
+                                      "09:00",
+                                      "13:00",
+                                      "15:30",
+                                      "19:00",
+                                      "20:00",
+                                      "custom",
+                                    ])
+                                  ).map((tm) => (
+                                    <button
+                                      key={tm}
+                                      type="button"
+                                      onClick={() =>
+                                        setScheduleClarifState((prev) => ({
+                                          ...prev,
+                                          [msg.id]: {
+                                            ...schUi,
+                                            timeChoice: tm,
+                                          },
+                                        }))
+                                      }
+                                      className={`px-2 py-1 rounded-lg text-[0.65rem] font-semibold border cursor-pointer transition ${
+                                        schUi.timeChoice === tm
+                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)] hover:text-[var(--text-primary)]"
+                                      }`}
+                                    >
+                                      {tm === "custom" ? "Custom" : tm}
+                                    </button>
+                                  ))}
+                                </div>
+                                {schUi.timeChoice === "custom" && (
+                                  <input
+                                    type="time"
+                                    value={schUi.customTimeHm}
+                                    onChange={(e) =>
                                       setScheduleClarifState((prev) => ({
                                         ...prev,
                                         [msg.id]: {
                                           ...schUi,
-                                          priority: p.id as
-                                            | "not_important"
-                                            | "important"
-                                            | "very_important",
+                                          customTimeHm: e.target.value,
                                         },
                                       }))
                                     }
-                                    className={`py-1 px-1.5 rounded-lg text-[0.62rem] font-semibold border cursor-pointer truncate ${
-                                      schUi.priority === p.id
-                                        ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
-                                        : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
-                                    }`}
-                                  >
-                                    {p.label}
-                                  </button>
-                                ))}
+                                    className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] px-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none mt-0.5"
+                                  />
+                                )}
                               </div>
-                            </div>
 
-                            <div className="flex items-center gap-1.5 pt-1">
+                              <div className="flex flex-col gap-1">
+                                <span className="text-[0.65rem] font-semibold text-[var(--text-secondary)]">
+                                  How Important Is This Agenda?
+                                </span>
+                                <div className="grid grid-cols-3 gap-1">
+                                  {[
+                                    {
+                                      id: "not_important",
+                                      label: "Not Important",
+                                    },
+                                    { id: "important", label: "Important" },
+                                    {
+                                      id: "very_important",
+                                      label: "Very Important",
+                                    },
+                                  ].map((p) => (
+                                    <button
+                                      key={p.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setScheduleClarifState((prev) => ({
+                                          ...prev,
+                                          [msg.id]: {
+                                            ...schUi,
+                                            priority: p.id as
+                                              | "not_important"
+                                              | "important"
+                                              | "very_important",
+                                          },
+                                        }))
+                                      }
+                                      className={`py-1 px-1.5 rounded-lg text-[0.62rem] font-semibold border cursor-pointer truncate ${
+                                        schUi.priority === p.id
+                                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                                          : "bg-[var(--bg-supporting)] text-[var(--text-secondary)] border-[var(--border-surface)]"
+                                      }`}
+                                    >
+                                      {p.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 pt-1">
+                                <button
+                                  type="button"
+                                  disabled={schUi.submitting}
+                                  onClick={() =>
+                                    handleSubmitScheduleClarification(
+                                      msg.id,
+                                      clarifData
+                                    )
+                                  }
+                                  className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+                                >
+                                  {schUi.submitting
+                                    ? "Saving..."
+                                    : "Save to Schedule"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={schUi.submitting}
+                                  onClick={() =>
+                                    handleCancelClarificationSession(
+                                      msg.id,
+                                      "schedule_clarification"
+                                    )
+                                  }
+                                  className="py-1.5 px-3 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition disabled:opacity-50"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                    {/* =========================================================
+                        MEAL / DRINK PURCHASE VALIDATION
+                       ========================================================= */}
+                    {promptData && pState && (
+                      <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2 overflow-hidden">
+                        {pState.step === "ask" && (
+                          <>
+                            <p className="text-[0.72rem] font-bold text-[var(--text-primary)]">
+                              Paid with personal money?
+                            </p>
+                            <div className="grid grid-cols-2 gap-1.5">
                               <button
                                 type="button"
-                                disabled={schUi.submitting}
                                 onClick={() =>
-                                  handleSubmitScheduleClarification(
-                                    msg.id,
-                                    clarifData
-                                  )
+                                  setPurchasePromptState((prev) => ({
+                                    ...prev,
+                                    [msg.id]: {
+                                      ...pState,
+                                      step: "select_wallet",
+                                    },
+                                  }))
                                 }
-                                className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-bold cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+                                className="py-1.5 px-2.5 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.7rem] font-bold cursor-pointer transition hover:opacity-90"
                               >
-                                {schUi.submitting
-                                  ? "Saving..."
-                                  : "Save to Schedule"}
+                                Yes, Deduct Wallet
                               </button>
                               <button
                                 type="button"
-                                disabled={schUi.submitting}
                                 onClick={() =>
-                                  handleCancelClarificationSession(
-                                    msg.id,
-                                    "schedule_clarification"
-                                  )
+                                  handleDeclineMealWalletExpense(msg.id)
                                 }
-                                className="py-1.5 px-3 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition disabled:opacity-50"
+                                className="py-1.5 px-2.5 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-[0.7rem] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition"
                               >
-                                Cancel
+                                No / Free
                               </button>
                             </div>
                           </>
                         )}
-                      </div>
-                    )}
 
-                  {/* =========================================================
-                      MEAL / DRINK PURCHASE VALIDATION
-                     ========================================================= */}
-                  {promptData && pState && (
-                    <div className="w-full min-w-0 rounded-xl border border-[var(--border-input)] bg-[var(--surface)] p-3 flex flex-col gap-2 overflow-hidden">
-                      {pState.step === "ask" && (
-                        <>
-                          <p className="text-[0.72rem] font-bold text-[var(--text-primary)]">
-                            Paid with personal money?
-                          </p>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPurchasePromptState((prev) => ({
-                                  ...prev,
-                                  [msg.id]: {
-                                    ...pState,
-                                    step: "select_wallet",
-                                  },
-                                }))
-                              }
-                              className="py-1.5 px-2.5 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.7rem] font-bold cursor-pointer transition hover:opacity-90"
-                            >
-                              Yes, Deduct Wallet
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleDeclineMealWalletExpense(msg.id)
-                              }
-                              className="py-1.5 px-2.5 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-[0.7rem] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition"
-                            >
-                              No / Free
-                            </button>
-                          </div>
-                        </>
-                      )}
+                        {pState.step === "select_wallet" && (
+                          <div className="flex flex-col gap-2 min-w-0">
+                            <p className="text-[0.7rem] font-bold text-[var(--text-primary)] truncate">
+                              Select Wallet &amp; Amount
+                            </p>
+                            {promptData.wallets &&
+                            promptData.wallets.length > 0 ? (
+                              <div className="relative min-w-0">
+                                <select
+                                  value={pState.selectedWalletId}
+                                  onChange={(e) =>
+                                    setPurchasePromptState((prev) => ({
+                                      ...prev,
+                                      [msg.id]: {
+                                        ...pState,
+                                        selectedWalletId: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  className="w-full h-8 appearance-none rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-2.5 pr-7 text-xs font-semibold text-[var(--text-primary)] outline-none truncate"
+                                >
+                                  {promptData.wallets.map((w) => (
+                                    <option key={w.id} value={w.id}>
+                                      {w.name} (Rp{" "}
+                                      {new Intl.NumberFormat("id-ID").format(
+                                        w.balanceIdr
+                                      )}
+                                      )
+                                    </option>
+                                  ))}
+                                </select>
+                                <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              </div>
+                            ) : (
+                              <p className="text-[0.68rem] text-[var(--text-secondary)]">
+                                Cash Wallet will be created automatically.
+                              </p>
+                            )}
 
-                      {pState.step === "select_wallet" && (
-                        <div className="flex flex-col gap-2 min-w-0">
-                          <p className="text-[0.7rem] font-bold text-[var(--text-primary)] truncate">
-                            Select Wallet &amp; Amount
-                          </p>
-                          {promptData.wallets &&
-                          promptData.wallets.length > 0 ? (
-                            <div className="relative min-w-0">
-                              <select
-                                value={pState.selectedWalletId}
+                            <div className="relative flex items-center">
+                              <span className="absolute left-2.5 text-xs font-bold text-[var(--text-muted)]">
+                                Rp
+                              </span>
+                              <input
+                                type="number"
+                                min={500}
+                                step={500}
+                                value={pState.priceInput}
                                 onChange={(e) =>
                                   setPurchasePromptState((prev) => ({
                                     ...prev,
                                     [msg.id]: {
                                       ...pState,
-                                      selectedWalletId: e.target.value,
+                                      priceInput: e.target.value,
                                     },
                                   }))
                                 }
-                                className="w-full h-8 appearance-none rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-2.5 pr-7 text-xs font-semibold text-[var(--text-primary)] outline-none truncate"
-                              >
-                                {promptData.wallets.map((w) => (
-                                  <option key={w.id} value={w.id}>
-                                    {w.name} (Rp{" "}
-                                    {new Intl.NumberFormat("id-ID").format(
-                                      w.balanceIdr
-                                    )}
-                                    )
-                                  </option>
-                                ))}
-                              </select>
-                              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleConfirmMealWalletExpense(
+                                      msg.id,
+                                      promptData
+                                    );
+                                  }
+                                }}
+                                className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-8 pr-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
+                              />
                             </div>
-                          ) : (
-                            <p className="text-[0.68rem] text-[var(--text-secondary)]">
-                              Cash Wallet will be created automatically.
-                            </p>
-                          )}
 
-                          <div className="relative flex items-center">
-                            <span className="absolute left-2.5 text-xs font-bold text-[var(--text-muted)]">
-                              Rp
-                            </span>
-                            <input
-                              type="number"
-                              min={500}
-                              step={500}
-                              value={pState.priceInput}
-                              onChange={(e) =>
-                                setPurchasePromptState((prev) => ({
-                                  ...prev,
-                                  [msg.id]: {
-                                    ...pState,
-                                    priceInput: e.target.value,
-                                  },
-                                }))
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={pState.submitting}
+                                onClick={() =>
                                   handleConfirmMealWalletExpense(
                                     msg.id,
                                     promptData
-                                  );
+                                  )
                                 }
-                              }}
-                              className="w-full h-8 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] pl-8 pr-2.5 text-xs font-semibold text-[var(--text-primary)] outline-none"
-                            />
+                                className="flex-1 py-1.5 px-2.5 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.7rem] font-bold cursor-pointer transition disabled:opacity-50"
+                              >
+                                {pState.submitting
+                                  ? "Saving..."
+                                  : "Save Expense"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={pState.submitting}
+                                onClick={() =>
+                                  handleDeclineMealWalletExpense(msg.id)
+                                }
+                                className="py-1.5 px-2.5 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-[0.7rem] font-semibold text-[var(--text-secondary)] cursor-pointer disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </div>
                           </div>
+                        )}
 
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={pState.submitting}
-                              onClick={() =>
-                                handleConfirmMealWalletExpense(
-                                  msg.id,
-                                  promptData
-                                )
-                              }
-                              className="flex-1 py-1.5 px-2.5 rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.7rem] font-bold cursor-pointer transition disabled:opacity-50"
-                            >
-                              {pState.submitting ? "Saving..." : "Save Expense"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={pState.submitting}
-                              onClick={() =>
-                                handleDeclineMealWalletExpense(msg.id)
-                              }
-                              className="py-1.5 px-2.5 rounded-lg border border-[var(--border-input)] bg-[var(--bg-supporting)] text-[0.7rem] font-semibold text-[var(--text-secondary)] cursor-pointer disabled:opacity-50"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                        {pState.step === "done_no" && (
+                          <p className="text-[0.68rem] text-[var(--text-secondary)]">
+                            ✓ Logged in Nutrition only (no wallet deduction).
+                          </p>
+                        )}
 
-                      {pState.step === "done_no" && (
-                        <p className="text-[0.68rem] text-[var(--text-secondary)]">
-                          ✓ Logged in Nutrition only (no wallet deduction).
-                        </p>
-                      )}
+                        {pState.step === "done_yes" && (
+                          <p className="text-[0.68rem] text-[var(--text-primary)] font-semibold">
+                            ✓ Wallet balance updated.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
-                      {pState.step === "done_yes" && (
-                        <p className="text-[0.68rem] text-[var(--text-primary)] font-semibold">
-                          ✓ Wallet balance updated.
-                        </p>
+                  {/* Jam & Total Waktu Proses AI */}
+                  <div className="flex items-center gap-1.5 text-[0.58rem] text-[var(--text-muted)] pl-1">
+                    <span>{msg.time}</span>
+                    {typeof msg.responseDurationMs === "number" &&
+                      msg.responseDurationMs > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="font-mono tabular-nums">
+                            {formatThinkingElapsed(msg.responseDurationMs)}
+                          </span>
+                        </>
                       )}
-                    </div>
-                  )}
+                  </div>
                 </div>
               );
             })}
             {isAiThinking && (
-              <div className="shrink-0">
-                <Loader mode="ai-chat" label="PELITA AI is thinking..." />
+              <div className="shrink-0 flex items-center gap-2.5 px-1 py-1 text-[var(--text-secondary)]">
+                <PelitaBars size="sm" tone="theme" intervalMs={210} />
+                <span className="text-xs font-medium">Processing...</span>
+                <span className="text-[0.68rem] font-mono tabular-nums text-[var(--text-muted)]">
+                  {formatThinkingElapsed(thinkingElapsedMs)}
+                </span>
               </div>
             )}
           </>
@@ -3962,7 +4280,7 @@ export function AiChatPanel({
         )}
 
         {/* =========================================================
-            VOICE NOTE RECORDER BAR (PAUSE, PLAY PREVIEW, RESUME, CANCEL, SEND)
+            VOICE NOTE RECORDER BAR (FASTER-WHISPER LOCAL STT)
            ========================================================= */}
         {vnStatus !== "idle" ? (
           <div className="flex flex-col gap-2 rounded-2xl border border-[var(--border-input)] bg-[var(--bg-supporting)] p-2.5">
@@ -4054,7 +4372,7 @@ export function AiChatPanel({
                 vnTranscriptRef.current = e.target.value;
                 setVnTranscript(e.target.value);
               }}
-              placeholder="Spoken words appear here (or type voice note caption)..."
+              placeholder="Optional note (auto-transcribed locally by Faster-Whisper on Send)..."
               className="w-full h-7 rounded-lg border border-[var(--border-surface)] bg-[var(--surface)] px-2.5 text-[0.72rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
             />
           </div>

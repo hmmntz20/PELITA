@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1258.5054166666664 2046.272" width="1258.5054166666664" height="2046.272" style="--bg:#18181B;--fg:#FAFAFA;background:var(--bg)">
+<style>
+  text { font-family: 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 75%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="lane_user" data-label="Pengguna">
+  <rect x="71.03999999999996" y="1327.424" width="920.3476666666666" height="495.948" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="71.03999999999996" y="1327.424" width="920.3476666666666" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="83.03999999999996" y="1341.424" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Pengguna</text>
+</g>
+<g class="subgraph" data-id="lane_ui" data-label="UI/PWA Client">
+  <rect x="357.1034166666666" y="1170.524" width="830.3619999999999" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="357.1034166666666" y="1170.524" width="830.3619999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="369.1034166666666" y="1184.524" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">UI/PWA Client</text>
+</g>
+<g class="subgraph" data-id="lane_be" data-label="Backend Schedule Service &amp; Worker">
+  <rect x="196.53133333333335" y="78" width="474.1710833333333" height="964.2239999999998" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="196.53133333333335" y="78" width="474.1710833333333" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="208.53133333333335" y="92" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Backend Schedule Service &amp; Worker</text>
+</g>
+<g class="subgraph" data-id="lane_ai" data-label="Layanan OCR/AI">
+  <rect x="459.1241666666665" y="1883.3719999999998" width="324.408" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="459.1241666666665" y="1883.3719999999998" width="324.408" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="471.1241666666665" y="1897.3719999999998" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Layanan OCR/AI</text>
+</g>
+<polyline class="edge" data-from="isi_agenda" data-to="cek_edit_berulang" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="236.94899999999993,1807.3719999999998 236.94899999999996,1853.3719999999998 61.039999999999964,1853.3719999999998 61.039999999999964,60 293.0536666666667,60 293.0536666666667,162.26116666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="unggah_wa" data-to="ekstrak_wa" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="621.3281666666664,1807.3719999999998 621.3281666666664,1927.3719999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ekstrak_wa" data-to="tampil_draf_wa" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="621.3281666666664,1964.272 621.3281666666664,1998.272 1210.4654166666664,1998.272 1210.4654166666664,1152.524 1040.8224166666664,1152.524 1040.8224166666664,1214.524" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_draf_wa" data-to="konfirm_draf_wa" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1040.8224166666664,1251.424 1040.8224166666664,1309.424 858.0826666666665,1309.424 858.0826666666665,1371.424" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="konfirm_draf_wa" data-to="cek_edit_berulang" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="858.0826666666665,1408.324 858.0826666666665,1986.272 1197.4654166666664,1986.272 1197.4654166666664,60 373.576,60 373.57599999999996,162.2611666666666" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_edit_berulang" data-to="pilih_scope" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="293.0536666666667,323.3058333333333 293.0536666666667,375.56699999999995 276.4386666666667,375.56699999999995 276.4386666666667,1241.1239999999998 163.36366666666663,1241.1239999999998 163.36366666666663,1309.424 476.3506666666665,1309.424 476.35066666666654,1371.424" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_scope" data-to="val_schedule" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="476.35066666666654,1408.324 476.3506666666665,1865.3719999999998 48.039999999999964,1865.3719999999998 48.039999999999964,48 492.94333333333327,48 492.94333333333327,531.2431666666666" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_schedule" data-to="tampil_err_sched" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="390.191,736.7478333333332 390.191,800.1239999999999 366.85541666666666,800.1239999999999 366.85541666666666,1084.2239999999997 549.5951666666666,1084.2239999999997 549.5951666666666,1152.524 490.03791666666655,1152.524 490.03791666666655,1214.524" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="tampil_err_sched" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="490.03791666666655,1251.424 490.03791666666655,1311.424 682.7776666666665,1311.424 682.7776666666665,1371.424" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="jadwalkan_reminder" data-to="update_kalender" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="516.2789166666666,1026.2239999999997 516.2789166666666,1072.2239999999997 638.5439166666666,1072.2239999999997 638.5439166666666,1152.524 758.5759166666667,1152.524 758.5759166666664,1214.524" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="update_kalender" data-to="end" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="758.5759166666664,1251.424 758.5759166666664,1311.424 682.7776666666665,1311.424 682.7776666666665,1371.424" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="start" data-to="pilih_sumber" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="269.9236666666666,1408.324 269.9236666666666,1456.324" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_sumber" data-to="isi_agenda" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Manual" points="236.94899999999993,1621.1973333333333 236.94899999999993,1770.472" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="pilih_sumber" data-to="unggah_wa" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="OCR Agenda WA" points="302.89833333333326,1621.1973333333333 302.89833333333326,1666.172 621.3281666666664,1666.172 621.3281666666664,1770.472" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="cek_edit_berulang" data-to="val_schedule" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Tidak" points="373.576,323.3058333333333 373.576,375.56699999999995 390.191,375.56699999999995 390.191,531.2431666666666" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="val_schedule" data-to="simpan_agenda" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Ya" points="492.94333333333327,736.7478333333333 492.94333333333327,800.1239999999999 516.2789166666666,800.1239999999999 516.2789166666666,904.4239999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="simpan_agenda" data-to="jadwalkan_reminder" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="516.2789166666666,941.3239999999998 516.2789166666666,989.3239999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="cek_edit_berulang" data-to="pilih_scope" data-label="Ya">
+  <rect x="147.86366666666663" y="1248.1239999999998" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="163.22266666666664" y="1263.274" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="edge-label" data-from="val_schedule" data-to="tampil_err_sched" data-label="Tidak">
+  <rect x="527.0951666666667" y="1091.2239999999997" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="549.5821666666667" y="1106.3739999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="pilih_sumber" data-to="isi_agenda" data-label="Manual">
+  <rect x="210.44899999999996" y="1697.1719999999998" width="52.696000000000005" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="236.79699999999997" y="1712.322" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Manual</text>
+</g>
+<g class="edge-label" data-from="pilih_sumber" data-to="unggah_wa" data-label="OCR Agenda WA">
+  <rect x="573.3281666666666" y="1697.1719999999998" width="95.46400000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="621.0601666666665" y="1712.322" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">OCR Agenda WA</text>
+</g>
+<g class="edge-label" data-from="cek_edit_berulang" data-to="val_schedule" data-label="Tidak">
+  <rect x="367.691" y="406.56699999999995" width="44.974" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="390.178" y="421.7169999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Tidak</text>
+</g>
+<g class="edge-label" data-from="val_schedule" data-to="simpan_agenda" data-label="Ya">
+  <rect x="500.7789166666666" y="831.1239999999999" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="516.1379166666666" y="846.2739999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Ya</text>
+</g>
+<g class="node" data-id="start" data-label="●" data-shape="stadium">
+  <rect x="239.92366666666658" y="1371.424" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="269.9236666666666" y="1389.874" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">●</text>
+</g>
+<g class="node" data-id="pilih_sumber" data-label="Sumber Input Agenda?" data-shape="diamond">
+  <polygon points="269.9236666666666,1456.324 368.84766666666656,1555.248 269.9236666666666,1654.172 170.9996666666666,1555.248" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="269.9236666666666" y="1555.248" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Sumber Input Agenda?</text>
+</g>
+<g class="node" data-id="isi_agenda" data-label="Isi / Edit Task, Event, Deadline &amp; Recurrence" data-shape="rectangle">
+  <rect x="87.03999999999996" y="1770.472" width="299.8179999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="236.94899999999993" y="1788.922" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Isi / Edit Task, Event, Deadline &amp; Recurrence</text>
+</g>
+<g class="node" data-id="unggah_wa" data-label="Unggah Tangkapan Layar Agenda WA" data-shape="rectangle">
+  <rect x="487.35066666666654" y="1770.472" width="267.9549999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="621.3281666666664" y="1788.922" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Unggah Tangkapan Layar Agenda WA</text>
+</g>
+<g class="node" data-id="konfirm_draf_wa" data-label="Review &amp; Konfirmasi Draf Agenda" data-shape="rectangle">
+  <rect x="740.7776666666665" y="1371.424" width="234.60999999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="858.0826666666665" y="1389.874" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Review &amp; Konfirmasi Draf Agenda</text>
+</g>
+<g class="node" data-id="pilih_scope" data-label="Pilih Cakupan Kejadian Ini atau Seluruh Seri" data-shape="rectangle">
+  <rect x="327.9236666666666" y="1371.424" width="296.8539999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="476.35066666666654" y="1389.874" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pilih Cakupan Kejadian Ini atau Seluruh Seri</text>
+</g>
+<g class="node" data-id="end" data-label="◉" data-shape="stadium">
+  <rect x="652.7776666666665" y="1371.424" width="60" height="36.900000000000006" rx="18.450000000000003" ry="18.450000000000003" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="682.7776666666665" y="1389.874" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">◉</text>
+</g>
+<g class="node" data-id="tampil_draf_wa" data-label="Tampilkan Draf Agenda Hasil OCR WA" data-shape="rectangle">
+  <rect x="910.1794166666666" y="1214.524" width="261.28599999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1040.8224166666666" y="1232.974" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Draf Agenda Hasil OCR WA</text>
+</g>
+<g class="node" data-id="tampil_err_sched" data-label="Tampilkan Error Validasi Jadwal" data-shape="rectangle">
+  <rect x="373.1034166666666" y="1214.524" width="233.86899999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="490.03791666666655" y="1232.974" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Tampilkan Error Validasi Jadwal</text>
+</g>
+<g class="node" data-id="update_kalender" data-label="Perbarui Calendar View &amp; List View" data-shape="rectangle">
+  <rect x="634.9724166666665" y="1214.524" width="247.20699999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="758.5759166666664" y="1232.974" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Perbarui Calendar View &amp; List View</text>
+</g>
+<g class="node" data-id="cek_edit_berulang" data-label="Mengubah Agenda Berulang?" data-shape="diamond">
+  <polygon points="333.31483333333335,122 454.09833333333336,242.78349999999998 333.31483333333335,363.56699999999995 212.53133333333338,242.78349999999998" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="333.31483333333335" y="242.78349999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Mengubah Agenda Berulang?</text>
+</g>
+<g class="node" data-id="val_schedule" data-label="Validasi Zod &amp; Zona Waktu Asia/Jakarta?" data-shape="diamond">
+  <polygon points="441.56716666666665,479.867 595.6956666666666,633.9955 441.56716666666665,788.124 287.4386666666667,633.9955" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="441.56716666666665" y="633.9955" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Validasi Zod &amp; Zona Waktu Asia/Jakarta?</text>
+</g>
+<g class="node" data-id="simpan_agenda" data-label="Simpan ScheduleItem &amp; RecurrenceRule" data-shape="rectangle">
+  <rect x="377.85541666666666" y="904.4239999999999" width="276.847" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="516.2789166666666" y="922.8739999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Simpan ScheduleItem &amp; RecurrenceRule</text>
+</g>
+<g class="node" data-id="jadwalkan_reminder" data-label="Jadwalkan ReminderJob ke pg-boss" data-shape="rectangle">
+  <rect x="387.85891666666663" y="989.3239999999998" width="256.84" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="516.2789166666666" y="1007.7739999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Jadwalkan ReminderJob ke pg-boss</text>
+</g>
+<g class="node" data-id="ekstrak_wa" data-label="Ekstrak Judul, Tanggal &amp; Waktu via OCR/AI" data-shape="rectangle">
+  <rect x="475.1241666666665" y="1927.3719999999998" width="292.408" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="621.3281666666664" y="1945.822" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Ekstrak Judul, Tanggal &amp; Waktu via OCR/AI</text>
+</g>
+</svg>

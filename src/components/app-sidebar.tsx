@@ -43,14 +43,18 @@ export function AppSidebar() {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // State Badge Schedule: Total Schedule Hari Ini + Overdue (Belum Selesai)
   const [scheduleBadgeCount, setScheduleBadgeCount] = useState<number>(0);
 
   // State Identitas User Dinamis di Bawah Sidebar
   const [userDisplayName, setUserDisplayName] = useState<string>("Hamam");
   const [userEmail, setUserEmail] = useState<string>("Personal workspace");
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string>("");
+  const [avatarLoadError, setAvatarLoadError] = useState<boolean>(false);
 
-  // Hitung total agenda yang belum selesai pada hari ini + overdue (date <= todayIso)
+  useEffect(() => {
+    setAvatarLoadError(false);
+  }, [userAvatarUrl]);
+
   const fetchScheduleBadgeCount = useCallback(async () => {
     try {
       const res = await fetch("/api/schedule", { cache: "no-store" });
@@ -70,7 +74,6 @@ export function AppSidebar() {
     }
   }, []);
 
-  // Ambil identitas user dari localStorage & /api/settings
   const syncUserIdentity = useCallback(async () => {
     try {
       const rawLocal = localStorage.getItem(SETTINGS_STORAGE_KEY);
@@ -78,6 +81,8 @@ export function AppSidebar() {
         const parsed = JSON.parse(rawLocal) as Partial<UserSettingsState>;
         if (parsed.displayName) setUserDisplayName(parsed.displayName);
         if (parsed.email) setUserEmail(parsed.email);
+        if (typeof parsed.avatarUrl === "string")
+          setUserAvatarUrl(parsed.avatarUrl);
       }
 
       const res = await fetch("/api/settings", { cache: "no-store" });
@@ -86,6 +91,7 @@ export function AppSidebar() {
         if (data.settings) {
           setUserDisplayName(data.settings.displayName || "Hamam");
           setUserEmail(data.settings.email || "Personal workspace");
+          setUserAvatarUrl(data.settings.avatarUrl || "");
         }
       }
     } catch {
@@ -93,7 +99,6 @@ export function AppSidebar() {
     }
   }, []);
 
-  // Segarkan badge schedule & identitas user setiap kali rute berpindah atau ada update
   useEffect(() => {
     fetchScheduleBadgeCount();
     syncUserIdentity();
@@ -106,6 +111,9 @@ export function AppSidebar() {
         if (custom.detail.displayName)
           setUserDisplayName(custom.detail.displayName);
         if (custom.detail.email) setUserEmail(custom.detail.email);
+        if (typeof custom.detail.avatarUrl === "string") {
+          setUserAvatarUrl(custom.detail.avatarUrl);
+        }
       } else {
         syncUserIdentity();
       }
@@ -126,7 +134,6 @@ export function AppSidebar() {
     };
   }, [fetchScheduleBadgeCount, syncUserIdentity]);
 
-  // Tutup modal konfirmasi logout jika menekan tombol Escape
   useEffect(() => {
     if (!showLogoutModal) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -151,40 +158,25 @@ export function AppSidebar() {
   }
 
   const navItems: NavItem[] = [
-    {
-      href: "/dashboard",
-      label: "Dashboard",
-      icon: LayoutGrid,
-    },
+    { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
     {
       href: "/schedule",
       label: "Schedule",
       badge: scheduleBadgeCount,
       icon: Calendar,
     },
-    {
-      href: "/finance",
-      label: "Finance",
-      icon: Wallet,
-    },
-    {
-      href: "/nutrition",
-      label: "Nutrition",
-      icon: Apple,
-    },
-    {
-      href: "/settings",
-      label: "Settings",
-      icon: Settings,
-    },
+    { href: "/finance", label: "Finance", icon: Wallet },
+    { href: "/nutrition", label: "Nutrition", icon: Apple },
+    { href: "/settings", label: "Settings", icon: Settings },
   ];
 
   const userInitial = (userDisplayName.trim()[0] || "H").toUpperCase();
+  const showGoogleAvatar = Boolean(userAvatarUrl && !avatarLoadError);
 
   return (
     <>
       <aside className="w-[250px] shrink-0 flex flex-col border-r border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] h-full select-none transition-colors duration-200">
-        {/* Brand Logo with 35px icon and scaled typography (padding-x 18px) */}
+        {/* Brand Logo */}
         <div className="px-[18px] pt-5 pb-3">
           <Link href="/dashboard" className="flex items-center gap-2.5 group">
             <div className="w-[35px] h-[35px] bg-[var(--action-primary)] rounded-[10px] flex items-center justify-center gap-[2.5px] shrink-0 shadow-2xs transition-colors">
@@ -201,7 +193,7 @@ export function AppSidebar() {
           </Link>
         </div>
 
-        {/* Tailscale Connected badge (padding-x 18px) */}
+        {/* Tailscale Connected badge */}
         <div className="mx-[18px] mt-1 mb-2 px-3.5 py-1.5 rounded-full bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-between transition-colors">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[var(--text-primary)] shrink-0" />
@@ -212,7 +204,7 @@ export function AppSidebar() {
           <ShieldCheck className="w-4 h-4 text-[var(--text-muted)]" />
         </div>
 
-        {/* Workspace Section Header (padding-x 18px) */}
+        {/* Workspace Section Header */}
         <div className="px-[18px] mt-4 mb-2">
           <p className="text-[0.68rem] tracking-[0.2em] uppercase text-[var(--text-muted)] font-semibold">
             WORKSPACE
@@ -264,7 +256,7 @@ export function AppSidebar() {
           })}
         </nav>
 
-        {/* Dynamic User Profile Card (padding-x 18px) */}
+        {/* Dynamic User Profile Card */}
         <div className="px-[18px] pb-[18px] pt-3 border-t border-[var(--border-surface)]">
           <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)] p-2.5 flex items-center justify-between transition-colors">
             <Link
@@ -272,9 +264,19 @@ export function AppSidebar() {
               className="flex items-center gap-2.5 min-w-0 flex-1 group"
               title="Open account settings"
             >
-              <div className="w-7 h-7 rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 text-xs font-bold">
-                {userInitial}
-              </div>
+              {showGoogleAvatar ? (
+                <img
+                  src={userAvatarUrl}
+                  alt={userDisplayName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarLoadError(true)}
+                  className="w-7 h-7 rounded-full object-cover border border-[var(--border-surface)] shrink-0"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 text-xs font-bold">
+                  {userInitial}
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="text-[0.78rem] font-bold text-[var(--text-primary)] truncate leading-tight group-hover:underline">
                   {userDisplayName}
@@ -297,9 +299,7 @@ export function AppSidebar() {
         </div>
       </aside>
 
-      {/* =====================================================================
-          LOGOUT CONFIRMATION MODAL POPUP
-         ===================================================================== */}
+      {/* LOGOUT CONFIRMATION MODAL POPUP */}
       {showLogoutModal && (
         <div
           role="dialog"
