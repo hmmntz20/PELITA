@@ -19,7 +19,7 @@ import {
   SETTINGS_STORAGE_KEY,
   SETTINGS_SYNC_EVENT,
   UserSettingsState,
-} from "@/app/(app)/settings/page";
+} from "@/lib/settings-client";
 
 interface NavItem {
   href: string;
@@ -188,24 +188,12 @@ export function AppSidebar() {
               <span className="text-[1.35rem] font-black tracking-wider text-[var(--text-primary)] leading-none">
                 PELITA
               </span>
-              <span className="w-2 h-2 rounded-full border-[1.5px] border-[var(--text-muted)] inline-block ml-0.5 -mt-1" />
             </div>
           </Link>
         </div>
 
-        {/* Tailscale Connected badge */}
-        <div className="mx-[18px] mt-1 mb-2 px-3.5 py-1.5 rounded-full bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-between transition-colors">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[var(--text-primary)] shrink-0" />
-            <span className="text-[0.75rem] text-[var(--text-primary)] font-medium">
-              Tailscale: Connected
-            </span>
-          </div>
-          <ShieldCheck className="w-4 h-4 text-[var(--text-muted)]" />
-        </div>
-
         {/* Workspace Section Header */}
-        <div className="px-[18px] mt-4 mb-2">
+        <div className="px-[18px] mt-8 mb-2">
           <p className="text-[0.68rem] tracking-[0.2em] uppercase text-[var(--text-muted)] font-semibold">
             WORKSPACE
           </p>

@@ -1,15 +1,62 @@
-// src/lib/settings-auth-store.tsx
+// FILE: src/lib/settings-auth-store.tsx
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 
 export type TimeFormatType = "24h" | "12h";
-export type AiProviderType = "openrouter" | "local";
 
 export const DEFAULT_PELITA_AI_MODEL =
   process.env.OLLAMA_MODEL || "qwen3.5:9b";
 
-export const DEFAULT_OPENROUTER_MODEL =
-  process.env.OPENROUTER_MODEL || "meta/muse-ember-1.1:free";
+export const DEFAULT_GOOGLE_AI_MODEL =
+  process.env.GEMINI_MODEL ||
+  process.env.GOOGLE_AI_MODEL ||
+  "gemini-3.5-flash-lite";
+
+export function formatGoogleAiEngineLabel(model: string): string {
+  const clean = model
+    .trim()
+    .replace(/^models\//i, "")
+    .replace(/^google\//i, "")
+    .replace(/:free$/i, "");
+  const normalized = clean.toLowerCase();
+
+  if (normalized === "gemini-3.5-flash-lite")
+    return "Gemini 3.5 Flash-Lite (Google AI)";
+  if (normalized === "gemini-2.5-flash") return "Gemini 2.5 Flash (Google AI)";
+  if (normalized === "gemini-2.5-flash-lite")
+    return "Gemini 2.5 Flash-Lite (Google AI)";
+  if (normalized === "gemini-2.5-pro") return "Gemini 2.5 Pro (Google AI)";
+  if (normalized.includes("gemma-4-31b")) return "Gemma 4 31B (Google AI)";
+  if (normalized.includes("gemma-4")) return "Gemma 4 (Google AI)";
+
+  const pretty = clean
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return `${pretty} (Google AI)`;
+}
+
+export function formatLocalAiEngineLabel(model: string): string {
+  const clean = model.trim();
+  if (!clean) return "Local AI";
+
+  const [rawName, rawTag] = clean.split(":");
+  const formattedName = rawName
+    .replace(/([a-zA-Z])(\d)/g, "$1 $2")
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+
+  if (!rawTag) return formattedName;
+
+  const formattedTag = rawTag
+    .trim()
+    .replace(
+      /^(\d+(?:\.\d+)?)([a-zA-Z]+)$/,
+      (_, num: string, unit: string) => `${num}${unit.toUpperCase()}`
+    );
+
+  return `${formattedName} ${formattedTag}`.trim();
+}
 
 export interface UserSettingsRecord {
   userId: string;
@@ -21,19 +68,35 @@ export interface UserSettingsRecord {
   localConnected: boolean;
   googleConnected: boolean;
   googleEmail: string;
-  aiProvider: AiProviderType;
   aiEngineName: string;
   aiModelName: string;
 }
 
 export interface ServerAiEngineConfig {
-  aiProvider: AiProviderType;
-  openRouterApiKey: string;
-  openRouterModel: string;
+  googleApiKey: string;
+  googleModel: string;
   localModel: string;
 }
 
 let isInitialized = false;
+
+function readGoogleAiKeyFromEnv(): string {
+  return String(
+    process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || ""
+  ).trim();
+}
+
+function readGoogleAiModelFromEnv(): string {
+  return String(
+    process.env.GEMINI_MODEL ||
+      process.env.GOOGLE_AI_MODEL ||
+      DEFAULT_GOOGLE_AI_MODEL
+  ).trim();
+}
+
+function readLocalModelFromEnv(): string {
+  return String(process.env.OLLAMA_MODEL || DEFAULT_PELITA_AI_MODEL).trim();
+}
 
 export async function ensureUserSettingsTable() {
   if (isInitialized) return;
@@ -48,7 +111,7 @@ export async function ensureUserSettingsTable() {
       local_connected BOOLEAN NOT NULL DEFAULT TRUE,
       google_connected BOOLEAN NOT NULL DEFAULT FALSE,
       google_email TEXT NOT NULL DEFAULT '',
-      ai_provider TEXT NOT NULL DEFAULT 'openrouter',
+      ai_provider TEXT NOT NULL DEFAULT 'auto',
       ai_model_name TEXT NOT NULL DEFAULT 'qwen3.5:9b',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
@@ -57,7 +120,7 @@ export async function ensureUserSettingsTable() {
   await prisma.$executeRawUnsafe(`
     ALTER TABLE pelita_user_settings
     ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '',
-    ADD COLUMN IF NOT EXISTS ai_provider TEXT NOT NULL DEFAULT 'openrouter',
+    ADD COLUMN IF NOT EXISTS ai_provider TEXT NOT NULL DEFAULT 'auto',
     ADD COLUMN IF NOT EXISTS ai_model_name TEXT NOT NULL DEFAULT 'qwen3.5:9b';
   `);
 
@@ -102,8 +165,8 @@ export async function getOrCreateUserSettings(
   await prisma.$executeRawUnsafe(
     `INSERT INTO pelita_user_settings (
       email, display_name, avatar_url, timezone, local_connected, google_connected, google_email,
-      ai_provider, ai_model_name
-    ) VALUES ($1, $2, '', $3, $4, $5, $6, 'openrouter', $7)
+      ai_model_name
+    ) VALUES ($1, $2, '', $3, $4, $5, $6, $7)
     ON CONFLICT (email) DO UPDATE SET
       local_connected = $4;`,
     resolvedEmail,
@@ -112,7 +175,7 @@ export async function getOrCreateUserSettings(
     hasLocalPassword,
     isGoogleAuth,
     isGoogleAuth ? resolvedEmail : "",
-    DEFAULT_PELITA_AI_MODEL
+    readLocalModelFromEnv()
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -123,8 +186,10 @@ export async function getOrCreateUserSettings(
 
   const r = rows[0];
   const googleConnected = Boolean(r?.google_connected || isGoogleAuth);
-  const aiProvider: AiProviderType =
-    r?.ai_provider === "local" ? "local" : "openrouter";
+
+  const hasGoogleAiKey = Boolean(readGoogleAiKeyFromEnv());
+  const activeGoogleModel = readGoogleAiModelFromEnv();
+  const activeLocalModel = readLocalModelFromEnv();
 
   return {
     userId: resolvedId,
@@ -136,28 +201,23 @@ export async function getOrCreateUserSettings(
     localConnected: hasLocalPassword,
     googleConnected,
     googleEmail: googleConnected ? resolvedEmail : "",
-    aiProvider,
-    aiEngineName: aiProvider === "openrouter" ? "Muse 1.1" : "Local AI",
-    aiModelName:
-      aiProvider === "openrouter"
-        ? DEFAULT_OPENROUTER_MODEL
-        : DEFAULT_PELITA_AI_MODEL,
+    aiEngineName: hasGoogleAiKey
+      ? formatGoogleAiEngineLabel(activeGoogleModel)
+      : formatLocalAiEngineLabel(activeLocalModel),
+    aiModelName: hasGoogleAiKey ? activeGoogleModel : activeLocalModel,
   };
 }
 
 /**
- * Dipanggil oleh backend (/api/ai/chat) — membaca kredensial OpenRouter & model dari .env server.
+ * Dipanggil oleh backend (/api/ai/chat) — membaca kredensial Google AI Studio & Ollama dari .env server.
  */
 export async function getServerAiEngineConfig(
-  targetEmail?: string
+  _targetEmail?: string
 ): Promise<ServerAiEngineConfig> {
-  const safe = await getOrCreateUserSettings(targetEmail);
-
   return {
-    aiProvider: safe.aiProvider,
-    openRouterApiKey: String(process.env.OPENROUTER_API_KEY || "").trim(),
-    openRouterModel: DEFAULT_OPENROUTER_MODEL,
-    localModel: DEFAULT_PELITA_AI_MODEL,
+    googleApiKey: readGoogleAiKeyFromEnv(),
+    googleModel: readGoogleAiModelFromEnv(),
+    localModel: readLocalModelFromEnv(),
   };
 }
 

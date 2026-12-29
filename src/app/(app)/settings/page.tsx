@@ -14,38 +14,18 @@ import {
   Check,
   CheckCircle2,
   AlertCircle,
-  Bot,
   ChevronDown,
   ChevronUp,
   Lock,
-  ShieldCheck,
   RefreshCw,
-  Cloud,
-  Cpu,
 } from "lucide-react";
 import { Loader } from "@/components/ui/loader";
-
-export type TimeFormatType = "24h" | "12h";
-export type AiProviderType = "openrouter" | "local";
-
-export interface UserSettingsState {
-  displayName: string;
-  avatarUrl: string;
-  email: string;
-  timezone: string;
-  timeFormat: TimeFormatType;
-  localConnected: boolean;
-  googleConnected: boolean;
-  googleEmail: string;
-  aiProvider: AiProviderType;
-  aiEngineName: string;
-  aiModelName: string;
-}
-
-export const SETTINGS_STORAGE_KEY = "pelita-settings-v2";
-export const SETTINGS_SYNC_EVENT = "pelita-settings-updated";
-export const DEFAULT_PELITA_AI_MODEL = "qwen3.5:9b";
-export const DEFAULT_OPENROUTER_MODEL = "meta/muse-ember-1.1:free";
+import {
+  type TimeFormatType,
+  type UserSettingsState,
+  SETTINGS_STORAGE_KEY,
+  SETTINGS_SYNC_EVENT,
+} from "@/lib/settings-client";
 
 const DEFAULT_STATE: UserSettingsState = {
   displayName: "Hamam",
@@ -56,9 +36,6 @@ const DEFAULT_STATE: UserSettingsState = {
   localConnected: true,
   googleConnected: false,
   googleEmail: "",
-  aiProvider: "openrouter",
-  aiEngineName: "Muse 1.1",
-  aiModelName: DEFAULT_OPENROUTER_MODEL,
 };
 
 export default function SettingsPage() {
@@ -75,12 +52,7 @@ export default function SettingsPage() {
     timeFormat: DEFAULT_STATE.timeFormat,
   });
 
-  const [savedAiBaseline, setSavedAiBaseline] = useState<AiProviderType>(
-    DEFAULT_STATE.aiProvider
-  );
-
   const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [isSavingAi, setIsSavingAi] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Change Local Password Drawer
@@ -138,7 +110,6 @@ export default function SettingsPage() {
             ...DEFAULT_STATE,
             ...parsed,
             avatarUrl: parsed.avatarUrl || "",
-            aiProvider: parsed.aiProvider === "local" ? "local" : "openrouter",
           };
           setSettings(merged);
           setSavedProfileBaseline({
@@ -146,7 +117,6 @@ export default function SettingsPage() {
             timezone: merged.timezone,
             timeFormat: merged.timeFormat,
           });
-          setSavedAiBaseline(merged.aiProvider);
         }
 
         const res = await fetch("/api/settings", { cache: "no-store" });
@@ -157,8 +127,6 @@ export default function SettingsPage() {
               ...DEFAULT_STATE,
               ...data.settings,
               avatarUrl: data.settings.avatarUrl || "",
-              aiProvider:
-                data.settings.aiProvider === "local" ? "local" : "openrouter",
             };
             setSettings(loaded);
             setSavedProfileBaseline({
@@ -166,7 +134,6 @@ export default function SettingsPage() {
               timezone: loaded.timezone,
               timeFormat: loaded.timeFormat,
             });
-            setSavedAiBaseline(loaded.aiProvider);
             broadcastSettingsToWorkspace(loaded);
           }
         }
@@ -185,16 +152,10 @@ export default function SettingsPage() {
     );
   }, [settings, savedProfileBaseline]);
 
-  const hasUnsavedAiConfig = useMemo(() => {
-    return settings.aiProvider !== savedAiBaseline;
-  }, [settings.aiProvider, savedAiBaseline]);
-
   const canSaveProfile =
     hasUnsavedProfileOrTimezone &&
     settings.displayName.trim().length > 0 &&
     !isSavingProfile;
-
-  const canSaveAi = hasUnsavedAiConfig && !isSavingAi;
 
   async function persistSettingsToBackend(
     payload: Record<string, unknown>,
@@ -214,8 +175,6 @@ export default function SettingsPage() {
           ...DEFAULT_STATE,
           ...data.settings,
           avatarUrl: data.settings.avatarUrl || "",
-          aiProvider:
-            data.settings.aiProvider === "local" ? "local" : "openrouter",
         };
         setSettings(synced);
         broadcastSettingsToWorkspace(synced);
@@ -248,24 +207,6 @@ export default function SettingsPage() {
       });
     }
     setIsSavingProfile(false);
-  }
-
-  async function handleSaveAiEngineSettings() {
-    if (!canSaveAi) return;
-    setIsSavingAi(true);
-    const synced = await persistSettingsToBackend(
-      {
-        email: settings.email,
-        aiProvider: settings.aiProvider,
-      },
-      settings.aiProvider === "openrouter"
-        ? "AI Engine switched to Muse 1.1."
-        : "AI Engine switched to Local AI."
-    );
-    if (synced) {
-      setSavedAiBaseline(synced.aiProvider);
-    }
-    setIsSavingAi(false);
   }
 
   function handleSyncOrConnectGoogle() {
@@ -359,8 +300,7 @@ export default function SettingsPage() {
           Settings
         </h1>
         <p className="text-[0.84rem] text-[var(--text-secondary)] mt-0.5">
-          Manage your profile, dual sign-in identity, timezone, and PELITA AI
-          engine.
+          Manage your profile, dual sign-in identity, and timezone preferences.
         </p>
       </div>
 
@@ -785,114 +725,6 @@ export default function SettingsPage() {
               <>
                 <Save className="w-3.5 h-3.5" />
                 <span>Save Profile &amp; Timezone</span>
-              </>
-            )}
-          </button>
-        </div>
-      </section>
-
-      {/* =====================================================================
-          CARD 2: PELITA AI ENGINE (SYSTEM-MANAGED: MUSE 1.1 DEFAULT / LOCAL)
-         ===================================================================== */}
-      <section className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl shadow-2xs overflow-hidden flex flex-col transition-colors">
-        <div className="p-5 sm:p-6 flex flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4 text-[var(--icon-important)]" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                    PELITA AI Engine
-                  </h2>
-                </div>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Select which built-in AI engine handles chat, food photos,
-                  receipts, and schedules.
-                </p>
-              </div>
-            </div>
-
-            {hasUnsavedAiConfig && (
-              <span className="px-2.5 py-1 rounded-full bg-[var(--bg-supporting)] border border-[var(--border-input)] text-[0.65rem] font-bold text-[var(--text-primary)]">
-                Unsaved changes
-              </span>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="ai-provider-select"
-              className="text-xs font-semibold text-[var(--text-secondary)]"
-            >
-              AI Engine
-            </label>
-            <div className="relative">
-              <select
-                id="ai-provider-select"
-                value={settings.aiProvider}
-                onChange={(e) =>
-                  setSettings((prev) => ({
-                    ...prev,
-                    aiProvider:
-                      e.target.value === "local" ? "local" : "openrouter",
-                  }))
-                }
-                className="w-full h-10 appearance-none bg-transparent border border-[var(--border-input)] rounded-xl pl-3.5 pr-9 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] cursor-pointer"
-              >
-                <option value="openrouter">Muse 1.1 (Default)</option>
-                <option value="local">Qwen 3.5:9B</option>
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-3.5 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0">
-              {settings.aiProvider === "openrouter" ? (
-                <Cloud className="w-4 h-4" />
-              ) : (
-                <Cpu className="w-4 h-4" />
-              )}
-            </div>
-            <div>
-              <p className="text-xs font-bold text-[var(--text-primary)]">
-                {settings.aiProvider === "openrouter"
-                  ? "Muse 1.1 (Managed by System)"
-                  : "Qwen 3.5:9B (Local AI)"}
-              </p>
-              <p className="text-[0.7rem] text-[var(--text-secondary)] mt-0.5">
-                {settings.aiProvider === "openrouter"
-                  ? "Higher vision accuracy for complex meals, receipts, and schedules. Automatically falls back to Local AI if unavailable."
-                  : "Runs 100% locally on home server with zero external requests for maximum privacy."}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Save Bar for AI Engine */}
-        <div className="px-5 sm:px-6 py-3.5 bg-[var(--bg-supporting)]/60 border-t border-[var(--border-surface)] flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-[var(--text-secondary)]">
-            {hasUnsavedAiConfig
-              ? "Click Save to apply your selected AI engine."
-              : `Active engine: ${
-                  savedAiBaseline === "openrouter" ? "Muse 1.1" : "Local AI"
-                }.`}
-          </p>
-
-          <button
-            type="button"
-            disabled={!canSaveAi}
-            onClick={handleSaveAiEngineSettings}
-            className="inline-flex items-center gap-2 bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] px-4 py-2 rounded-xl text-xs font-bold shadow-2xs active:translate-y-px transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:active:translate-y-0 disabled:hover:bg-[var(--action-primary)]"
-          >
-            {isSavingAi ? (
-              <Loader mode="inline" size="xs" label="Saving..." />
-            ) : (
-              <>
-                <Save className="w-3.5 h-3.5" />
-                <span>Save AI Engine</span>
               </>
             )}
           </button>

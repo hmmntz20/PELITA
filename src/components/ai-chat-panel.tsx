@@ -40,7 +40,7 @@ import {
   SETTINGS_STORAGE_KEY,
   SETTINGS_SYNC_EVENT,
   UserSettingsState,
-} from "@/app/(app)/settings/page";
+} from "@/lib/settings-client";
 import {
   DetectedFoodComponent,
   calculateMultiItemNutrition,
@@ -286,6 +286,12 @@ function formatThinkingElapsed(ms: number): string {
   return `${mins}m ${String(secs).padStart(2, "0")}s`;
 }
 
+function formatEngineLabel(engineUsed?: string | null): string | null {
+  const raw = String(engineUsed || "").trim();
+  if (!raw) return null;
+  const label = raw.replace(/\s*\(Google AI\)/gi, "").trim();
+  return label || raw;
+}
 function getCurrentTimeHm(): string {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, "0")}:${String(
@@ -1740,9 +1746,10 @@ export function AiChatPanel({
             text: data.reply,
             time: data.timestamp || getCurrentTimeHm(),
             cards: data.cards || [],
+            engineUsed:
+              typeof data.engineUsed === "string" ? data.engineUsed : undefined,
           },
         ]);
-        broadcastRealtimeRefresh(["Finance"]);
       } else {
         setPurchasePromptState((prev) => ({
           ...prev,
@@ -1844,6 +1851,8 @@ export function AiChatPanel({
             text: data.reply,
             time: data.timestamp || getCurrentTimeHm(),
             cards,
+            engineUsed:
+              typeof data.engineUsed === "string" ? data.engineUsed : undefined,
             mealPurchasePrompt: promptInfo,
           },
         ]);
@@ -1953,6 +1962,8 @@ export function AiChatPanel({
             text: data.reply,
             time: data.timestamp || getCurrentTimeHm(),
             cards,
+            engineUsed:
+              typeof data.engineUsed === "string" ? data.engineUsed : undefined,
             mealPurchasePrompt: promptInfo,
           },
         ]);
@@ -2045,9 +2056,10 @@ export function AiChatPanel({
             text: data.reply,
             time: data.timestamp || getCurrentTimeHm(),
             cards: Array.isArray(data.cards) ? data.cards : [],
+            engineUsed:
+              typeof data.engineUsed === "string" ? data.engineUsed : undefined,
           },
         ]);
-
         broadcastRealtimeRefresh(["Finance"]);
       } else {
         setFinanceClarifState((prev) => ({
@@ -2117,9 +2129,10 @@ export function AiChatPanel({
             text: data.reply,
             time: data.timestamp || getCurrentTimeHm(),
             cards: Array.isArray(data.cards) ? data.cards : [],
+            engineUsed:
+              typeof data.engineUsed === "string" ? data.engineUsed : undefined,
           },
         ]);
-
         broadcastRealtimeRefresh(["Schedule"]);
       } else {
         setScheduleClarifState((prev) => ({
@@ -2278,11 +2291,12 @@ export function AiChatPanel({
         text: data.reply,
         time: data.timestamp || timeStr,
         cards,
+        engineUsed:
+          typeof data.engineUsed === "string" ? data.engineUsed : undefined,
         mealPurchasePrompt: promptInfo,
         clarificationPrompt: clarifInfo,
         responseDurationMs: elapsedMs,
       };
-
       shouldScrollToBottomRef.current = true;
       setMessages((prev) => [...prev, aiMsg]);
 
@@ -2454,7 +2468,7 @@ export function AiChatPanel({
               PELITA AI
             </h2>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
               <span className="text-[0.7rem] font-medium text-[var(--text-secondary)]">
                 Online
               </span>
@@ -4120,18 +4134,33 @@ export function AiChatPanel({
                     )}
                   </div>
 
-                  {/* Jam & Total Waktu Proses AI */}
-                  <div className="flex items-center gap-1.5 text-[0.58rem] text-[var(--text-muted)] pl-1">
+                  {/* Jam, Total Waktu Proses AI & Model Generator */}
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.58rem] text-[var(--text-muted)] pl-1">
                     <span>{msg.time}</span>
                     {typeof msg.responseDurationMs === "number" &&
                       msg.responseDurationMs > 0 && (
                         <>
-                          <span>·</span>
+                          <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
                             {formatThinkingElapsed(msg.responseDurationMs)}
                           </span>
                         </>
                       )}
+                    {(() => {
+                      const engineLabel = formatEngineLabel(msg.engineUsed);
+                      if (!engineLabel) return null;
+                      return (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span
+                            title={`Generated by ${msg.engineUsed}`}
+                            className="truncate max-w-[180px]"
+                          >
+                            {engineLabel}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               );

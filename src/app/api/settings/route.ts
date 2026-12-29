@@ -41,25 +41,17 @@ export async function PUT(req: NextRequest) {
       String(body.displayName ?? current.displayName).trim() || "Hamam";
     const timezone = String(body.timezone ?? current.timezone).trim();
     const timeFormat = body.timeFormat === "12h" ? "12h" : "24h";
-    const aiProvider =
-      body.aiProvider === "local"
-        ? "local"
-        : body.aiProvider === "openrouter"
-        ? "openrouter"
-        : current.aiProvider;
 
     await prisma.$executeRawUnsafe(
       `UPDATE pelita_user_settings
        SET display_name = $1,
            timezone = $2,
            time_format = $3,
-           ai_provider = $4,
            updated_at = NOW()
-       WHERE LOWER(email) = $5;`,
+       WHERE LOWER(email) = $4;`,
       displayName,
       timezone,
       timeFormat,
-      aiProvider,
       current.email.toLowerCase()
     );
 
@@ -68,7 +60,6 @@ export async function PUT(req: NextRequest) {
       data: {
         username: displayName.slice(0, 100),
         timezone: timezone.slice(0, 64),
-        allow_external_ai: aiProvider === "openrouter",
       },
     });
 

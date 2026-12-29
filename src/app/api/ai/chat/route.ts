@@ -1353,7 +1353,7 @@ function normalizeAndCalculateFinanceIntent(
 }
 
 // ============================================================================
-// HYBRID AI ENGINE CALLER (MUSE 1.1 VIA OPENROUTER DEFAULT / LOCAL OLLAMA)
+// HYBRID AI ENGINE CALLER (GOOGLE AI STUDIO PRIMARY / LOCAL OLLAMA FALLBACK)
 // ============================================================================
 async function callPelitaAiEngine(params: {
   userEmail: string;
@@ -1383,8 +1383,11 @@ async function callPelitaAiEngine(params: {
   }
 
   const aiCfg = await getServerAiEngineConfig(userEmail);
+  const activeModelKey = aiCfg.googleApiKey
+    ? `google:${aiCfg.googleModel}`
+    : `local:${aiCfg.localModel}`;
   const cacheKey = computeMediaCacheKey(
-    aiCfg.aiProvider,
+    activeModelKey,
     imageDataUrl,
     audioDataUrl,
     normalizedMessage
@@ -2874,7 +2877,7 @@ export async function POST(req: NextRequest) {
     }
 
     // =========================================================================
-    // STEP 2: HYBRID AI CLASSIFICATION & EXTRACTION (MUSE 1.1 / LOCAL AI)
+    // STEP 2: HYBRID AI CLASSIFICATION & EXTRACTION (GOOGLE AI / LOCAL OLLAMA)
     // =========================================================================
     const [financeData, customFoods] = await Promise.all([
       getAllFinanceData(),

@@ -1,5 +1,9 @@
-// src/lib/ai-provider.ts
-import { getServerAiEngineConfig } from "@/lib/settings-auth-store";
+// FILE: src/lib/ai-provider.ts
+import {
+  formatGoogleAiEngineLabel,
+  formatLocalAiEngineLabel,
+  getServerAiEngineConfig,
+} from "@/lib/settings-auth-store";
 
 export interface HybridAiRequest {
   userEmail?: string;
@@ -13,7 +17,7 @@ export interface HybridAiRequest {
 export interface HybridAiResponse {
   text: string;
   engineLabel: string;
-  providerUsed: "openrouter" | "local";
+  providerUsed: "google" | "local";
   fallbackTriggered: boolean;
 }
 
@@ -23,10 +27,10 @@ const OLLAMA_BASE_URL =
 function extractValidJsonString(raw: string): string | null {
   const cleaned = raw
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<thought>[\s\S]*?<\/thought>/gi, "")
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-
   const match = cleaned.match(/\{[\s\S]*\}/);
   const candidate = match ? match[0] : cleaned;
 
@@ -38,7 +42,28 @@ function extractValidJsonString(raw: string): string | null {
   }
 }
 
-async function callOpenRouter(params: {
+function parseImageDataUrl(
+  dataUrl: string
+): { mimeType: string; data: string } | null {
+  const match = dataUrl
+    .trim()
+    .match(/^data:(image\/[a-zA-Z0-9.+-]+)(?:;[^,]*)?;base64,([\s\S]+)$/i);
+  if (!match || !match[2]) return null;
+  return {
+    mimeType: match[1].toLowerCase(),
+    data: match[2].replace(/\s+/g, ""),
+  };
+}
+
+class AiHttpError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function callGoogleAiStudio(params: {
   apiKey: string;
   model: string;
   systemPrompt: string;
@@ -46,51 +71,80 @@ async function callOpenRouter(params: {
   imageDataUrl?: string | null;
   expectJson?: boolean;
   maxTokens?: number;
+  minimalCompat?: boolean;
 }): Promise<string> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
+  const timeout = setTimeout(() => controller.abort(), 75000);
 
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const userContent: any = params.imageDataUrl
-      ? [
-          { type: "text", text: params.userPrompt },
-          {
-            type: "image_url",
-            image_url: { url: params.imageDataUrl },
-          },
-        ]
+    const cleanModel = params.model
+      .trim()
+      .replace(/^models\//i, "")
+      .replace(/^google\//i, "")
+      .replace(/:free$/i, "");
+    const lowerModel = cleanModel.toLowerCase();
+    const isGemmaModel = lowerModel.startsWith("gemma");
+    const isGemini25Flash =
+      lowerModel.startsWith("gemini-2.5-flash") ||
+      lowerModel.startsWith("gemini-2.5-flash-lite");
+
+    const foldSystemIntoUser = isGemmaModel || Boolean(params.minimalCompat);
+    const promptText = foldSystemIntoUser
+      ? `${params.systemPrompt}\n\n---\nUser Request:\n${params.userPrompt}`
       : params.userPrompt;
 
-    const isMuseEmber = params.model.toLowerCase().includes("muse-ember");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const userParts: any[] = [{ text: promptText }];
+    if (params.imageDataUrl) {
+      const parsedImage = parseImageDataUrl(params.imageDataUrl);
+      if (parsedImage) {
+        userParts.push({
+          inlineData: {
+            mimeType: parsedImage.mimeType,
+            data: parsedImage.data,
+          },
+        });
+      }
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const generationConfig: Record<string, any> = {
+      temperature: 0.2,
+      maxOutputTokens: Math.max(
+        params.maxTokens ?? 2500,
+        isGemmaModel ? 4096 : 2500
+      ),
+    };
+
+    if (!isGemmaModel && !params.minimalCompat && params.expectJson) {
+      generationConfig.responseMimeType = "application/json";
+    }
+
+    if (isGemini25Flash && !params.minimalCompat) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body: Record<string, any> = {
-      model: params.model,
-      messages: [
-        { role: "system", content: params.systemPrompt },
-        { role: "user", content: userContent },
-      ],
-      temperature: 0.2,
-      // Beri ruang cukup agar token reasoning + JSON tidak terpotong
-      max_tokens: Math.max(params.maxTokens ?? 2500, 2500),
+      contents: [{ role: "user", parts: userParts }],
+      generationConfig,
     };
 
-    if (isMuseEmber) {
-      body.reasoning = { effort: "low" };
-    } else if (params.expectJson) {
-      // Hindari memaksa response_format pada model reasoning yang kadang membalas 400
-      body.response_format = { type: "json_object" };
+    if (!foldSystemIntoUser) {
+      body.systemInstruction = {
+        parts: [{ text: params.systemPrompt }],
+      };
     }
 
-    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      cleanModel
+    )}:generateContent`;
+
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${params.apiKey}`,
+        "x-goog-api-key": params.apiKey,
         "Content-Type": "application/json",
-        "HTTP-Referer":
-          process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-        "X-Title": "PELITA Personal Life Assistant",
       },
       body: JSON.stringify(body),
       signal: controller.signal,
@@ -98,15 +152,34 @@ async function callOpenRouter(params: {
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const errMsg = data?.error?.message || `OpenRouter HTTP ${res.status}`;
-      throw new Error(errMsg);
+      const apiMsg =
+        data?.error?.message || `Google AI Studio HTTP ${res.status}`;
+      const apiStatus = data?.error?.status ? ` [${data.error.status}]` : "";
+      throw new AiHttpError(
+        `${apiMsg} (HTTP ${res.status})${apiStatus}`,
+        res.status
+      );
     }
 
-    const content = data?.choices?.[0]?.message?.content;
-    if (typeof content !== "string" || !content.trim()) {
-      const finishReason = data?.choices?.[0]?.finish_reason || "unknown";
+    const candidate = data?.candidates?.[0];
+    const parts = candidate?.content?.parts;
+    const content = Array.isArray(parts)
+      ? parts
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .filter((p: any) => !p?.thought && typeof p?.text === "string")
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .map((p: any) => p.text)
+          .join("\n")
+          .trim()
+      : "";
+
+    if (!content) {
+      const finishReason =
+        candidate?.finishReason ||
+        data?.promptFeedback?.blockReason ||
+        "unknown";
       throw new Error(
-        `OpenRouter returned empty content (finish_reason: ${finishReason}).`
+        `Google AI Studio returned empty content (finishReason: ${finishReason}).`
       );
     }
 
@@ -114,13 +187,13 @@ async function callOpenRouter(params: {
       const validJson = extractValidJsonString(content);
       if (!validJson) {
         throw new Error(
-          `OpenRouter returned invalid/truncated JSON: ${content.slice(0, 180)}`
+          `Google AI Studio returned invalid/truncated JSON: ${content.slice(0, 180)}`
         );
       }
       return validJson;
     }
 
-    return content.trim();
+    return content;
   } finally {
     clearTimeout(timeout);
   }
@@ -205,57 +278,51 @@ export async function callHybridAiEngine(
 ): Promise<HybridAiResponse> {
   const cfg = await getServerAiEngineConfig(req.userEmail);
 
-  if (cfg.aiProvider === "openrouter") {
-    if (cfg.openRouterApiKey) {
-      // Coba hingga 2 kali jika kena error sementara / JSON terpotong
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        try {
-          const text = await callOpenRouter({
-            apiKey: cfg.openRouterApiKey,
-            model: cfg.openRouterModel,
-            systemPrompt: req.systemPrompt,
-            userPrompt: req.userPrompt,
-            imageDataUrl: req.imageDataUrl,
-            expectJson: req.expectJson,
-            maxTokens: req.maxTokens ?? 2500,
-          });
-          return {
-            text,
-            engineLabel: "Muse 1.1",
-            providerUsed: "openrouter",
-            fallbackTriggered: false,
-          };
-        } catch (err) {
-          console.warn(
-            `[callHybridAiEngine] Muse 1.1 attempt ${attempt} failed:`,
-            err instanceof Error ? err.message : err
-          );
-          if (attempt === 1) {
-            await new Promise((r) => setTimeout(r, 800));
-          }
+  // 1. Primary: Google AI Studio jika GEMINI_API_KEY tersedia
+  if (cfg.googleApiKey) {
+    const googleLabel = formatGoogleAiEngineLabel(cfg.googleModel);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const text = await callGoogleAiStudio({
+          apiKey: cfg.googleApiKey,
+          model: cfg.googleModel,
+          systemPrompt: req.systemPrompt,
+          userPrompt: req.userPrompt,
+          imageDataUrl: req.imageDataUrl,
+          expectJson: req.expectJson,
+          maxTokens: req.maxTokens ?? 2500,
+          minimalCompat: attempt === 2,
+        });
+        return {
+          text,
+          engineLabel: googleLabel,
+          providerUsed: "google",
+          fallbackTriggered: false,
+        };
+      } catch (err) {
+        console.warn(
+          `[callHybridAiEngine] ${googleLabel} attempt ${attempt} failed:`,
+          err instanceof Error ? err.message : err
+        );
+        if (
+          err instanceof AiHttpError &&
+          (err.status === 401 || err.status === 403 || err.status === 404)
+        ) {
+          break;
+        }
+        if (attempt === 1) {
+          await new Promise((r) => setTimeout(r, 800));
         }
       }
-    } else {
-      console.warn(
-        "[callHybridAiEngine] OPENROUTER_API_KEY belum diisi di .env, fallback ke Local AI."
-      );
     }
-
-    const localText = await callLocalOllama({
-      model: cfg.localModel,
-      systemPrompt: req.systemPrompt,
-      userPrompt: req.userPrompt,
-      imageDataUrl: req.imageDataUrl,
-      expectJson: req.expectJson,
-    });
-    return {
-      text: localText,
-      engineLabel: "Local AI (Fallback)",
-      providerUsed: "local",
-      fallbackTriggered: true,
-    };
+  } else {
+    console.warn(
+      "[callHybridAiEngine] GEMINI_API_KEY belum diisi di .env, menggunakan Local Ollama."
+    );
   }
 
+  // 2. Automatic Fallback: Local Ollama
+  const localLabel = formatLocalAiEngineLabel(cfg.localModel);
   const localText = await callLocalOllama({
     model: cfg.localModel,
     systemPrompt: req.systemPrompt,
@@ -265,8 +332,8 @@ export async function callHybridAiEngine(
   });
   return {
     text: localText,
-    engineLabel: "Local AI",
+    engineLabel: cfg.googleApiKey ? `${localLabel} (Fallback)` : localLabel,
     providerUsed: "local",
-    fallbackTriggered: false,
+    fallbackTriggered: Boolean(cfg.googleApiKey),
   };
 }

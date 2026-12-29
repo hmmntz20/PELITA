@@ -2,10 +2,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { AppSidebar } from "@/components/app-sidebar";
-import { AiChatPanel } from "@/components/ai-chat-panel";
 import { TopNav } from "@/components/top-nav";
+
+const AiChatPanel = dynamic(
+  () => import("@/components/ai-chat-panel").then((mod) => mod.AiChatPanel),
+  { ssr: false }
+);
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
