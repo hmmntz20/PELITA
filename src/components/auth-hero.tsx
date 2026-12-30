@@ -75,7 +75,7 @@ export default function AuthHero() {
   }, [displayedText, isDeleting, phraseIndex]);
 
   return (
-    <section className="mb-6 lg:mb-10 w-full px-1 sm:px-2 text-center">
+    <section className="hidden lg:block mb-10 w-full px-2 text-center">
       <h1 className="mx-auto min-h-[2.4em] sm:min-h-[2em] max-w-4xl text-2xl sm:text-[2rem] font-bold leading-tight tracking-tight text-foreground">
         <span className="sr-only">{heroPhrases[phraseIndex]}</span>
         <span aria-hidden="true">

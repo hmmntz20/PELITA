@@ -35,8 +35,8 @@ import {
   Lock,
   MessageSquarePlus,
 } from "lucide-react";
-import { PelitaBars } from "@/components/ui/loader";
 import { AiChatMessagesSkeleton } from "@/components/ai-chat-skeleton";
+import { apiFetch } from "@/lib/api";
 import {
   SETTINGS_STORAGE_KEY,
   SETTINGS_SYNC_EVENT,
@@ -857,14 +857,12 @@ export function AiChatPanel({
   const fetchChatHistory = useCallback(async (emailToLoad?: string) => {
     setIsLoadingHistory(true);
     try {
-      const query = emailToLoad
-        ? `?email=${encodeURIComponent(emailToLoad)}`
-        : "";
-      const res = await fetch(`/api/ai/history${query}`, {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = await res.json();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = await apiFetch<{ email?: string; history?: any[] }>(
+        "/api/ai/history",
+        { query: emailToLoad ? { email: emailToLoad } : undefined }
+      );
+      if (data) {
         if (data.email) {
           setUserEmail(data.email);
         }
@@ -1680,10 +1678,10 @@ export function AiChatPanel({
     setShowAttachMenu(false);
     setIsAiThinking(true);
     try {
-      const query = userEmail
-        ? `?email=${encodeURIComponent(userEmail)}`
-        : "";
-      await fetch(`/api/ai/history${query}`, { method: "DELETE" });
+      await apiFetch("/api/ai/history", {
+        method: "DELETE",
+        query: userEmail ? { email: userEmail } : undefined,
+      });
       clearSavedStates();
       setMessages([createGreetingMessage()]);
       setVisibleMessageCount(LAZY_LOAD_BATCH_SIZE);
@@ -1711,14 +1709,13 @@ export function AiChatPanel({
     savePromptDecision(msgId, "done_no");
 
     try {
-      await fetch("/api/ai/chat", {
+      await apiFetch("/api/ai/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        json: {
           action: "decline_meal_wallet_expense",
           userEmail: userEmail || "hamam@pelita.local",
           sourceMessageId: msgId,
-        }),
+        },
       });
     } catch {
       // ignore network error
@@ -4212,10 +4209,13 @@ export function AiChatPanel({
               );
             })}
             {isAiThinking && (
-              <div className="shrink-0 flex items-center gap-2.5 px-1 py-1 text-[var(--text-secondary)]">
-                <PelitaBars size="sm" tone="theme" intervalMs={210} />
-                <span className="text-xs font-medium">Processing...</span>
-                <span className="text-[0.68rem] font-mono tabular-nums text-[var(--text-muted)]">
+              <div className="shrink-0 flex flex-col items-start gap-1.5 max-w-[82%]">
+                <div className="w-full rounded-2xl rounded-tl-md border border-[var(--border-surface)] bg-[var(--bg-supporting)] p-3.5 space-y-2 animate-pulse">
+                  <div className="h-2.5 w-44 max-w-full rounded-full bg-[var(--progress-track)]" />
+                  <div className="h-2.5 w-36 max-w-full rounded-full bg-[var(--progress-track)]/80" />
+                  <div className="h-2.5 w-24 max-w-full rounded-full bg-[var(--progress-track)]/60" />
+                </div>
+                <span className="text-[0.58rem] font-mono tabular-nums text-[var(--text-muted)] pl-1">
                   {formatThinkingElapsed(thinkingElapsedMs)}
                 </span>
               </div>

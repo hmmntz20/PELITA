@@ -26,6 +26,7 @@ import {
   SETTINGS_SYNC_EVENT,
   type UserSettingsState,
 } from "@/lib/settings-client";
+import { settingsApi } from "@/lib/api";
 
 interface TopNavProps {
   section: string;
@@ -168,14 +169,11 @@ export function TopNav({
           setUserAvatarUrl(parsed.avatarUrl);
       }
 
-      const res = await fetch("/api/settings", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.settings) {
-          setUserDisplayName(data.settings.displayName || "Hamam");
-          setUserEmail(data.settings.email || "Personal workspace");
-          setUserAvatarUrl(data.settings.avatarUrl || "");
-        }
+      const data = await settingsApi.get();
+      if (data.settings) {
+        setUserDisplayName(data.settings.displayName || "Hamam");
+        setUserEmail(data.settings.email || "Personal workspace");
+        setUserAvatarUrl(data.settings.avatarUrl || "");
       }
     } catch {
       // Fallback aman

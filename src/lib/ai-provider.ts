@@ -21,8 +21,26 @@ export interface HybridAiResponse {
   fallbackTriggered: boolean;
 }
 
-const OLLAMA_BASE_URL =
-  process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
+const DEFAULT_LOCAL_OLLAMA_URL = "http://127.0.0.1:11434";
+
+function getOllamaBaseUrl(): string {
+  return (process.env.OLLAMA_BASE_URL || DEFAULT_LOCAL_OLLAMA_URL).trim();
+}
+
+function isLocalhostUrl(url: string): boolean {
+  try {
+    const { hostname } = new URL(url);
+    const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "0.0.0.0"
+    );
+  } catch {
+    return /(?:localhost|127\.0\.0\.1|::1|0\.0\.0\.0)/i.test(url);
+  }
+}
 
 function extractValidJsonString(raw: string): string | null {
   const cleaned = raw
@@ -226,7 +244,7 @@ async function callLocalOllama(params: {
       userMessage.images = [cleanBase64];
     }
 
-    const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+    const res = await fetch(`${getOllamaBaseUrl().replace(/\/+$/, "")}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -277,6 +295,7 @@ export async function callHybridAiEngine(
   req: HybridAiRequest
 ): Promise<HybridAiResponse> {
   const cfg = await getServerAiEngineConfig(req.userEmail);
+  let lastGoogleError: string | null = null;
 
   // 1. Primary: Google AI Studio jika GEMINI_API_KEY tersedia
   if (cfg.googleApiKey) {
@@ -300,9 +319,10 @@ export async function callHybridAiEngine(
           fallbackTriggered: false,
         };
       } catch (err) {
+        lastGoogleError = err instanceof Error ? err.message : String(err);
         console.warn(
           `[callHybridAiEngine] ${googleLabel} attempt ${attempt} failed:`,
-          err instanceof Error ? err.message : err
+          lastGoogleError
         );
         if (
           err instanceof AiHttpError &&
@@ -321,7 +341,18 @@ export async function callHybridAiEngine(
     );
   }
 
-  // 2. Automatic Fallback: Local Ollama
+  // 2. Vercel Guard: hindari timeout ke localhost Ollama pada deployment cloud
+  const isVercel = Boolean(process.env.VERCEL);
+  const configuredOllamaUrl = (process.env.OLLAMA_BASE_URL || "").trim();
+  if (isVercel && (!configuredOllamaUrl || isLocalhostUrl(configuredOllamaUrl))) {
+    throw new Error(
+      cfg.googleApiKey
+        ? `Google AI Studio failed (${lastGoogleError || "unknown error"}) and no public OLLAMA_BASE_URL is configured for Vercel fallback.`
+        : "GEMINI_API_KEY is not configured and no public OLLAMA_BASE_URL is set on Vercel."
+    );
+  }
+
+  // 3. Automatic Fallback: Local / Tunnel Ollama
   const localLabel = formatLocalAiEngineLabel(cfg.localModel);
   const localText = await callLocalOllama({
     model: cfg.localModel,

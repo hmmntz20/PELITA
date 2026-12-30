@@ -16,7 +16,7 @@ import {
   CalendarDays,
   Trash2,
 } from "lucide-react";
-import { Loader } from "@/components/ui/loader";
+import { ApiError, scheduleApi } from "@/lib/api";
 
 type PriorityLevel = "not_important" | "important" | "very_important";
 type PeriodFilter = "overdue" | "week" | "month" | "all";
@@ -194,12 +194,9 @@ export default function SchedulePage() {
   const fetchAgendas = useCallback(async (silent = false) => {
     if (!silent) setIsLoadingData(true);
     try {
-      const res = await fetch("/api/schedule", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.agendas)) {
-          setAgendas(data.agendas);
-        }
+      const data = await scheduleApi.list<ScheduleAgenda>();
+      if (Array.isArray(data.agendas)) {
+        setAgendas(data.agendas);
       }
     } catch (err) {
       console.error("Failed to fetch schedule agendas:", err);
@@ -296,31 +293,25 @@ export default function SchedulePage() {
 
     setIsSubmittingNew(true);
     try {
-      const res = await fetch("/api/schedule", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: newTitle.trim(),
-          description: newDescription.trim(),
-          date: newDate,
-          time: newTime,
-          priority: newPriority,
-        }),
+      const data = await scheduleApi.create<ScheduleAgenda>({
+        title: newTitle.trim(),
+        description: newDescription.trim(),
+        date: newDate,
+        time: newTime,
+        priority: newPriority,
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setFormError(data.error || "Failed to create agenda.");
-        return;
-      }
 
       if (Array.isArray(data.agendas)) {
         setAgendas(data.agendas);
       }
       setShowNewAgendaModal(false);
     } catch (err) {
-      console.error("Error creating agenda:", err);
-      setFormError("Network error while saving agenda.");
+      if (err instanceof ApiError) {
+        setFormError(err.message || "Failed to create agenda.");
+      } else {
+        console.error("Error creating agenda:", err);
+        setFormError("Network error while saving agenda.");
+      }
     } finally {
       setIsSubmittingNew(false);
     }
@@ -334,19 +325,12 @@ export default function SchedulePage() {
     if (e) e.stopPropagation();
     setUpdatingId(agenda.id);
     try {
-      const res = await fetch("/api/schedule", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: agenda.id,
-          isCompleted: !agenda.isCompleted,
-        }),
+      const data = await scheduleApi.update<ScheduleAgenda>({
+        id: agenda.id,
+        isCompleted: !agenda.isCompleted,
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.agendas)) {
-          setAgendas(data.agendas);
-        }
+      if (Array.isArray(data.agendas)) {
+        setAgendas(data.agendas);
       }
     } catch (err) {
       console.error("Failed to update completion state:", err);
@@ -359,15 +343,9 @@ export default function SchedulePage() {
   async function handleDeleteAgenda(agendaId: string) {
     setUpdatingId(agendaId);
     try {
-      const res = await fetch(
-        `/api/schedule?id=${encodeURIComponent(agendaId)}`,
-        { method: "DELETE" }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.agendas)) {
-          setAgendas(data.agendas);
-        }
+      const data = await scheduleApi.remove<ScheduleAgenda>(agendaId);
+      if (Array.isArray(data.agendas)) {
+        setAgendas(data.agendas);
       }
     } catch (err) {
       console.error("Failed to delete agenda:", err);
@@ -610,8 +588,31 @@ export default function SchedulePage() {
          ===================================================================== */}
       <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 shadow-2xs transition-colors duration-200">
         {isLoadingData ? (
-          <div className="py-16 flex items-center justify-center">
-            <Loader mode="inline" label="Loading schedule..." />
+          <div className="flex flex-col gap-5 animate-pulse">
+            <div className="flex items-center justify-between pb-4 border-b border-[var(--border-surface)]">
+              <div className="h-8 w-40 rounded-xl bg-[var(--bg-supporting)]" />
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-16 rounded-xl bg-[var(--bg-supporting)]" />
+                <div className="h-8 w-8 rounded-xl bg-[var(--bg-supporting)]" />
+                <div className="h-8 w-8 rounded-xl bg-[var(--bg-supporting)]" />
+              </div>
+            </div>
+            <div className="grid grid-cols-7 gap-2">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <div
+                  key={`head-${i}`}
+                  className="h-4 rounded-full bg-[var(--progress-track)] mx-auto w-10"
+                />
+              ))}
+              {Array.from({ length: 28 }).map((_, i) => (
+                <div
+                  key={`cell-${i}`}
+                  className="h-16 sm:h-20 rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 p-2"
+                >
+                  <div className="h-3 w-5 rounded-full bg-[var(--progress-track)]" />
+                </div>
+              ))}
+            </div>
           </div>
         ) : viewMode === "calendar" ? (
           <>

@@ -5,6 +5,7 @@ import { Apple } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Loader } from "@/components/ui/loader";
+import { ApiError, authApi } from "@/lib/api";
 
 export default function SignUpPage() {
   const [name, setName] = useState("");
@@ -51,26 +52,11 @@ export default function SignUpPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          username: trimmedName,
-          email: trimmedEmail,
-          password,
-        }),
+      const data = await authApi.register({
+        username: trimmedName,
+        email: trimmedEmail,
+        password,
       });
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        setErrorMessage(
-          data?.error || "Registration failed. Please try again."
-        );
-        return;
-      }
 
       setSuccessData({
         message:
@@ -80,10 +66,16 @@ export default function SignUpPage() {
         email: trimmedEmail,
       });
     } catch (err) {
-      console.error("[SignUp] Network or parsing error:", err);
-      setErrorMessage(
-        "Unable to connect to the registration server. Please check your connection."
-      );
+      if (err instanceof ApiError) {
+        setErrorMessage(
+          err.message || "Registration failed. Please try again."
+        );
+      } else {
+        console.error("[SignUp] Network or parsing error:", err);
+        setErrorMessage(
+          "Unable to connect to the registration server. Please check your connection."
+        );
+      }
     } finally {
       setIsLoading(false);
     }

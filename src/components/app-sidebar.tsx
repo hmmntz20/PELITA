@@ -19,6 +19,7 @@ import {
   SETTINGS_SYNC_EVENT,
   UserSettingsState,
 } from "@/lib/settings-client";
+import { scheduleApi, settingsApi } from "@/lib/api";
 
 interface NavItem {
   href: string;
@@ -59,9 +60,7 @@ export function AppSidebar({ aiChatOpen = false, onOpenAiChat }: AppSidebarProps
 
   const fetchScheduleBadgeCount = useCallback(async () => {
     try {
-      const res = await fetch("/api/schedule", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await scheduleApi.list();
       if (!Array.isArray(data.agendas)) return;
 
       const todayIso = getTodayIsoString();
@@ -87,14 +86,11 @@ export function AppSidebar({ aiChatOpen = false, onOpenAiChat }: AppSidebarProps
           setUserAvatarUrl(parsed.avatarUrl);
       }
 
-      const res = await fetch("/api/settings", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.settings) {
-          setUserDisplayName(data.settings.displayName || "Hamam");
-          setUserEmail(data.settings.email || "Personal workspace");
-          setUserAvatarUrl(data.settings.avatarUrl || "");
-        }
+      const data = await settingsApi.get();
+      if (data.settings) {
+        setUserDisplayName(data.settings.displayName || "Hamam");
+        setUserEmail(data.settings.email || "Personal workspace");
+        setUserAvatarUrl(data.settings.avatarUrl || "");
       }
     } catch {
       // Fallback aman

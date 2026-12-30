@@ -5,6 +5,7 @@ import { useState } from "react";
 import { KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { Loader } from "@/components/ui/loader";
+import { ApiError, authApi } from "@/lib/api";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -28,21 +29,15 @@ export default function ForgotPasswordPage() {
 
     setIsLoading(true);
     try {
-      const res = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || "Unable to verify email.");
-        return;
-      }
-
-      setInfoMsg(data.message);
+      const data = await authApi.forgotPassword({ email: email.trim() });
+      setInfoMsg(data.message || null);
       setStep("reset");
-    } catch {
-      setErrorMsg("Network error while connecting to server.");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(err.message || "Unable to verify email.");
+      } else {
+        setErrorMsg("Network error while connecting to server.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -70,24 +65,18 @@ export default function ForgotPasswordPage() {
 
     setIsLoading(true);
     try {
-      const res = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: email.trim(),
-          newPassword,
-        }),
+      const data = await authApi.forgotPassword({
+        email: email.trim(),
+        newPassword,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || "Failed to reset local password.");
-        return;
-      }
-
-      setInfoMsg(data.message);
+      setInfoMsg(data.message || null);
       setStep("done");
-    } catch {
-      setErrorMsg("Network error while updating password.");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(err.message || "Failed to reset local password.");
+      } else {
+        setErrorMsg("Network error while updating password.");
+      }
     } finally {
       setIsLoading(false);
     }

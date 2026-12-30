@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import nodemailer from "nodemailer";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { getAppUrl } from "@/lib/app-url";
 
 export const SESSION_COOKIE_NAME = "pelita_session";
 const SESSION_TTL_DAYS = 14;
@@ -64,7 +65,7 @@ export async function sendVerificationEmail(
   username: string,
   rawToken: string
 ): Promise<{ sent: boolean; verifyUrl: string; errorReason?: string }> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const appUrl = getAppUrl();
   const verifyUrl = `${appUrl}/api/auth/verify-email?token=${rawToken}`;
 
   const smtpHost = process.env.SMTP_HOST?.trim();

@@ -36,7 +36,7 @@ import {
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { Loader } from "@/components/ui/loader";
+import { ApiError, financeApi } from "@/lib/api";
 
 type FinanceViewMode = "overview" | "analytics";
 type WalletKind = string;
@@ -614,14 +614,15 @@ export default function FinancePage() {
   const fetchFinanceData = useCallback(async (silent = false) => {
     if (!silent) setIsLoadingData(true);
     try {
-      const res = await fetch("/api/finance", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.wallets)) setWallets(data.wallets);
-        if (Array.isArray(data.transactions))
-          setTransactions(data.transactions);
-        if (data.budgetConfig) setBudgetConfig(data.budgetConfig);
-      }
+      const data = await financeApi.get<
+        WalletItem,
+        TransactionItem,
+        BudgetConfig
+      >();
+      if (Array.isArray(data.wallets)) setWallets(data.wallets);
+      if (Array.isArray(data.transactions))
+        setTransactions(data.transactions);
+      if (data.budgetConfig) setBudgetConfig(data.budgetConfig);
     } catch (err) {
       console.error("Error fetching finance data:", err);
     } finally {
@@ -740,32 +741,25 @@ export default function FinancePage() {
     setIsSubmittingWallet(true);
 
     try {
-      const res = await fetch("/api/finance/wallets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: trimmedName,
-          kind: trimmedKind,
-          accountDetail:
-            walletDetailInput.trim() || `${trimmedKind} Account`,
-          balanceIdr: parsedBalance,
-          iconKey: walletIconInput,
-        }),
+      const data = await financeApi.createWallet<WalletItem, TransactionItem>({
+        name: trimmedName,
+        kind: trimmedKind,
+        accountDetail: walletDetailInput.trim() || `${trimmedKind} Account`,
+        balanceIdr: parsedBalance,
+        iconKey: walletIconInput,
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setWalletFormError(data.error || "Failed to add wallet.");
-        return;
-      }
 
       if (Array.isArray(data.wallets)) setWallets(data.wallets);
       if (Array.isArray(data.transactions)) setTransactions(data.transactions);
       setShowAddWalletModal(false);
       setWalletRedirectNotice(null);
     } catch (err) {
-      console.error("Add wallet error:", err);
-      setWalletFormError("Network error while saving wallet.");
+      if (err instanceof ApiError) {
+        setWalletFormError(err.message || "Failed to add wallet.");
+      } else {
+        console.error("Add wallet error:", err);
+        setWalletFormError("Network error while saving wallet.");
+      }
     } finally {
       setIsSubmittingWallet(false);
     }
@@ -773,16 +767,12 @@ export default function FinancePage() {
 
   async function handleDeleteWallet(walletId: string) {
     try {
-      const res = await fetch(
-        `/api/finance/wallets?id=${encodeURIComponent(walletId)}`,
-        { method: "DELETE" }
+      const data = await financeApi.deleteWallet<WalletItem, TransactionItem>(
+        walletId
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.wallets)) setWallets(data.wallets);
-        if (Array.isArray(data.transactions))
-          setTransactions(data.transactions);
-      }
+      if (Array.isArray(data.wallets)) setWallets(data.wallets);
+      if (Array.isArray(data.transactions))
+        setTransactions(data.transactions);
     } catch (err) {
       console.error("Delete wallet error:", err);
     }
@@ -857,44 +847,41 @@ export default function FinancePage() {
     setIsSubmittingTx(true);
 
     try {
-      const res = await fetch("/api/finance/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: txTypeInput,
-          walletId: txWalletIdInput,
-          amountIdr: amountNum,
-          merchant: txMerchantInput.trim(),
-          subtext: txSubtextInput.trim() || null,
-          category: txCategoryInput,
-          dateIso: txDateInput || getTodayIsoString(),
-          timeWib: `${txTimeInput || "12:00"} WIB`,
-          receiptImageUrl: txReceiptImage,
-          receiptItems: txReceiptImage
-            ? [
-                {
-                  qty: 1,
-                  name: txMerchantInput.trim(),
-                  unitPriceIdr: amountNum,
-                  subtotalIdr: amountNum,
-                },
-              ]
-            : [],
-        }),
+      const data = await financeApi.createTransaction<
+        WalletItem,
+        TransactionItem
+      >({
+        type: txTypeInput,
+        walletId: txWalletIdInput,
+        amountIdr: amountNum,
+        merchant: txMerchantInput.trim(),
+        subtext: txSubtextInput.trim() || null,
+        category: txCategoryInput,
+        dateIso: txDateInput || getTodayIsoString(),
+        timeWib: `${txTimeInput || "12:00"} WIB`,
+        receiptImageUrl: txReceiptImage,
+        receiptItems: txReceiptImage
+          ? [
+              {
+                qty: 1,
+                name: txMerchantInput.trim(),
+                unitPriceIdr: amountNum,
+                subtotalIdr: amountNum,
+              },
+            ]
+          : [],
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setTxFormError(data.error || "Failed to record transaction.");
-        return;
-      }
 
       if (Array.isArray(data.wallets)) setWallets(data.wallets);
       if (Array.isArray(data.transactions)) setTransactions(data.transactions);
       setShowRecordTxModal(false);
     } catch (err) {
-      console.error("Record transaction error:", err);
-      setTxFormError("Network error while recording transaction.");
+      if (err instanceof ApiError) {
+        setTxFormError(err.message || "Failed to record transaction.");
+      } else {
+        console.error("Record transaction error:", err);
+        setTxFormError("Network error while recording transaction.");
+      }
     } finally {
       setIsSubmittingTx(false);
     }
@@ -908,16 +895,13 @@ export default function FinancePage() {
     setIsDeletingTx(true);
 
     try {
-      const res = await fetch(
-        `/api/finance/transactions?id=${encodeURIComponent(txToDelete.id)}`,
-        { method: "DELETE" }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.wallets)) setWallets(data.wallets);
-        if (Array.isArray(data.transactions))
-          setTransactions(data.transactions);
-      }
+      const data = await financeApi.deleteTransaction<
+        WalletItem,
+        TransactionItem
+      >(txToDelete.id);
+      if (Array.isArray(data.wallets)) setWallets(data.wallets);
+      if (Array.isArray(data.transactions))
+        setTransactions(data.transactions);
       setTxToDelete(null);
     } catch (err) {
       console.error("Delete transaction error:", err);
@@ -955,18 +939,13 @@ export default function FinancePage() {
 
     setIsSavingBudget(true);
     try {
-      const res = await fetch("/api/finance/budgets", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          dailyLimitIdr: parsedDaily,
-          weeklyLimitIdr: parsedWeekly,
-          warnThresholdPct: parsedThreshold,
-        }),
+      const data = await financeApi.updateBudgets<BudgetConfig>({
+        dailyLimitIdr: parsedDaily,
+        weeklyLimitIdr: parsedWeekly,
+        warnThresholdPct: parsedThreshold,
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.budgetConfig) setBudgetConfig(data.budgetConfig);
+      if (data.budgetConfig) {
+        setBudgetConfig(data.budgetConfig);
       } else {
         setBudgetConfig({
           dailyLimitIdr: parsedDaily,
@@ -1472,8 +1451,28 @@ export default function FinancePage() {
             </div>
 
             {isLoadingData ? (
-              <div className="rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] p-10 flex items-center justify-center">
-                <Loader mode="inline" label="Loading wallets..." />
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
+                {[1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] p-5 flex flex-col justify-between gap-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-[var(--bg-supporting)]" />
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-24 rounded-full bg-[var(--progress-track)]" />
+                          <div className="h-2.5 w-16 rounded-full bg-[var(--bg-supporting)]" />
+                        </div>
+                      </div>
+                      <div className="h-5 w-12 rounded-md bg-[var(--bg-supporting)]" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="h-6 w-32 rounded-lg bg-[var(--progress-track)]" />
+                      <div className="h-2.5 w-24 rounded-full bg-[var(--bg-supporting)]" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : wallets.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[var(--border-input)] bg-[var(--surface)] p-10 flex flex-col items-center justify-center text-center gap-3">

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useTransition } from "react";
 import { Calendar } from "lucide-react";
 import { Loader } from "@/components/ui/loader";
+import { ApiError, authApi } from "@/lib/api";
 
 function SignInForm() {
   const router = useRouter();
@@ -63,28 +64,10 @@ function SignInForm() {
     setIsLoading(true);
 
     try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: trimmedEmail,
-          password,
-        }),
+      const data = await authApi.login({
+        email: trimmedEmail,
+        password,
       });
-
-      const data = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        setFormError(data?.error || "Invalid email address or password.");
-
-        if (data?.devVerifyUrl) {
-          setDevVerifyUrl(data.devVerifyUrl);
-        }
-        setIsLoading(false);
-        return;
-      }
 
       // Login success
       const redirectTarget =
@@ -100,10 +83,21 @@ function SignInForm() {
         router.refresh();
       });
     } catch (err) {
-      console.error("[SignIn] Network or parsing error:", err);
-      setFormError(
-        "Unable to connect to the authentication server. Please check your connection."
-      );
+      if (err instanceof ApiError) {
+        setFormError(err.message || "Invalid email address or password.");
+        const errData =
+          err.data && typeof err.data === "object"
+            ? (err.data as { devVerifyUrl?: string })
+            : null;
+        if (errData?.devVerifyUrl) {
+          setDevVerifyUrl(errData.devVerifyUrl);
+        }
+      } else {
+        console.error("[SignIn] Network or parsing error:", err);
+        setFormError(
+          "Unable to connect to the authentication server. Please check your connection."
+        );
+      }
       setIsLoading(false);
     }
   }

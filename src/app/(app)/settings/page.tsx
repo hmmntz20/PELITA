@@ -26,6 +26,7 @@ import {
   SETTINGS_STORAGE_KEY,
   SETTINGS_SYNC_EVENT,
 } from "@/lib/settings-client";
+import { ApiError, settingsApi } from "@/lib/api";
 
 const DEFAULT_STATE: UserSettingsState = {
   displayName: "Hamam",
@@ -119,23 +120,20 @@ export default function SettingsPage() {
           });
         }
 
-        const res = await fetch("/api/settings", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.settings) {
-            const loaded: UserSettingsState = {
-              ...DEFAULT_STATE,
-              ...data.settings,
-              avatarUrl: data.settings.avatarUrl || "",
-            };
-            setSettings(loaded);
-            setSavedProfileBaseline({
-              displayName: loaded.displayName,
-              timezone: loaded.timezone,
-              timeFormat: loaded.timeFormat,
-            });
-            broadcastSettingsToWorkspace(loaded);
-          }
+        const data = await settingsApi.get();
+        if (data.settings) {
+          const loaded: UserSettingsState = {
+            ...DEFAULT_STATE,
+            ...data.settings,
+            avatarUrl: data.settings.avatarUrl || "",
+          };
+          setSettings(loaded);
+          setSavedProfileBaseline({
+            displayName: loaded.displayName,
+            timezone: loaded.timezone,
+            timeFormat: loaded.timeFormat,
+          });
+          broadcastSettingsToWorkspace(loaded);
         }
       } catch (e) {
         console.error("Failed to load settings:", e);
@@ -162,14 +160,7 @@ export default function SettingsPage() {
     message?: string
   ): Promise<UserSettingsState | null> {
     try {
-      const res = await fetch("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) return null;
-
-      const data = await res.json();
+      const data = await settingsApi.update(payload);
       if (data.settings) {
         const synced: UserSettingsState = {
           ...DEFAULT_STATE,
@@ -248,23 +239,11 @@ export default function SettingsPage() {
 
     setIsUpdatingPass(true);
     try {
-      const res = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: settings.email,
-          currentPassword,
-          newPassword,
-        }),
+      await settingsApi.changePassword({
+        email: settings.email,
+        currentPassword,
+        newPassword,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setPasswordStatus({
-          type: "error",
-          text: data.error || "Failed to update local password.",
-        });
-        return;
-      }
 
       setCurrentPassword("");
       setNewPassword("");
@@ -277,11 +256,18 @@ export default function SettingsPage() {
         setShowPasswordDrawer(false);
         setPasswordStatus(null);
       }, 1800);
-    } catch {
-      setPasswordStatus({
-        type: "error",
-        text: "Network error while updating password.",
-      });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setPasswordStatus({
+          type: "error",
+          text: err.message || "Failed to update local password.",
+        });
+      } else {
+        setPasswordStatus({
+          type: "error",
+          text: "Network error while updating password.",
+        });
+      }
     } finally {
       setIsUpdatingPass(false);
     }

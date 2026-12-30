@@ -19,7 +19,7 @@ import {
   EyeOff,
   Plus,
 } from "lucide-react";
-import { Loader } from "@/components/ui/loader";
+import { financeApi, nutritionApi, scheduleApi } from "@/lib/api";
 
 // ============================================================================
 // TIPE DATA SINKRON DENGAN SCHEDULE, FINANCE, & NUTRITION
@@ -355,27 +355,26 @@ export default function DashboardPage() {
   const fetchDashboardData = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const [schedRes, finRes, nutRes] = await Promise.all([
-        fetch("/api/schedule", { cache: "no-store" }).catch(() => null),
-        fetch("/api/finance", { cache: "no-store" }).catch(() => null),
-        fetch("/api/nutrition", { cache: "no-store" }).catch(() => null),
+      const [sData, fData, nData] = await Promise.all([
+        scheduleApi.list<ScheduleAgenda>().catch(() => null),
+        financeApi
+          .get<WalletItem, TransactionItem, BudgetConfig>()
+          .catch(() => null),
+        nutritionApi.get<BodyAndGoalsConfig, NutritionLogEntry>().catch(() => null),
       ]);
 
-      if (schedRes && schedRes.ok) {
-        const sData = await schedRes.json();
-        if (Array.isArray(sData.agendas)) setAgendas(sData.agendas);
+      if (sData && Array.isArray(sData.agendas)) {
+        setAgendas(sData.agendas);
       }
 
-      if (finRes && finRes.ok) {
-        const fData = await finRes.json();
+      if (fData) {
         if (Array.isArray(fData.wallets)) setWallets(fData.wallets);
         if (Array.isArray(fData.transactions))
           setTransactions(fData.transactions);
         if (fData.budgetConfig) setBudgetConfig(fData.budgetConfig);
       }
 
-      if (nutRes && nutRes.ok) {
-        const nData = await nutRes.json();
+      if (nData) {
         if (nData.config) setNutritionConfig(nData.config);
         if (typeof nData.extraWaterMl === "number")
           setExtraWaterMl(nData.extraWaterMl);
@@ -488,18 +487,11 @@ export default function DashboardPage() {
   async function handleCompleteAgenda(agenda: ScheduleAgenda) {
     setUpdatingAgendaId(agenda.id);
     try {
-      const res = await fetch("/api/schedule", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: agenda.id,
-          isCompleted: true,
-        }),
+      const data = await scheduleApi.update<ScheduleAgenda>({
+        id: agenda.id,
+        isCompleted: true,
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.agendas)) setAgendas(data.agendas);
-      }
+      if (Array.isArray(data.agendas)) setAgendas(data.agendas);
     } catch (err) {
       console.error("Error completing agenda:", err);
     } finally {
@@ -512,11 +504,7 @@ export default function DashboardPage() {
     const nextWater = extraWaterMl + deltaMl;
     setExtraWaterMl(nextWater);
     try {
-      await fetch("/api/nutrition", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ extraWaterMl: nextWater }),
-      });
+      await nutritionApi.updateExtraWater(nextWater);
     } catch (e) {
       console.error("Failed to update water:", e);
     }
@@ -828,39 +816,55 @@ export default function DashboardPage() {
 
         {/* Dynamic Status Bar */}
         <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs text-[0.78rem]">
-          <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-[var(--action-primary)] shrink-0" />
-            <span className="text-[var(--text-primary)] font-medium">
-              {overdueCount > 0
-                ? `You have ${overdueCount} overdue ${
-                    overdueCount === 1 ? "agenda" : "agendas"
-                  } requiring attention.`
-                : "You're all set for today."}
-            </span>
-          </div>
+          {isLoading ? (
+            <>
+              <div className="flex items-center gap-2.5 animate-pulse">
+                <span className="w-2 h-2 rounded-full bg-[var(--progress-track)] shrink-0" />
+                <div className="h-3.5 w-52 rounded-full bg-[var(--progress-track)]" />
+              </div>
+              <div className="flex items-center gap-3 animate-pulse">
+                <div className="h-3.5 w-24 rounded-full bg-[var(--bg-supporting)]" />
+                <div className="h-3.5 w-24 rounded-full bg-[var(--bg-supporting)]" />
+                <div className="h-3.5 w-20 rounded-full bg-[var(--bg-supporting)]" />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2.5">
+                <span className="w-2 h-2 rounded-full bg-[var(--action-primary)] shrink-0" />
+                <span className="text-[var(--text-primary)] font-medium">
+                  {overdueCount > 0
+                    ? `You have ${overdueCount} overdue ${
+                        overdueCount === 1 ? "agenda" : "agendas"
+                      } requiring attention.`
+                    : "You're all set for today."}
+                </span>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-3.5 text-[var(--text-secondary)]">
-            <span>
-              <strong className="text-[var(--text-primary)] font-semibold">
-                {activeUpcomingAgendas.length} active{" "}
-                {activeUpcomingAgendas.length === 1 ? "agenda" : "agendas"}
-              </strong>
-            </span>
-            <span className="text-[var(--border-input)]">·</span>
-            <span>
-              <strong className="text-[var(--text-primary)] font-semibold">
-                {topCardNutritionPct}%
-              </strong>{" "}
-              protein goal
-            </span>
-            <span className="text-[var(--border-input)]">·</span>
-            <span>
-              <strong className="text-[var(--text-primary)] font-semibold">
-                {wallets.length} active{" "}
-                {wallets.length === 1 ? "wallet" : "wallets"}
-              </strong>
-            </span>
-          </div>
+              <div className="flex flex-wrap items-center gap-3.5 text-[var(--text-secondary)]">
+                <span>
+                  <strong className="text-[var(--text-primary)] font-semibold">
+                    {activeUpcomingAgendas.length} active{" "}
+                    {activeUpcomingAgendas.length === 1 ? "agenda" : "agendas"}
+                  </strong>
+                </span>
+                <span className="text-[var(--border-input)]">·</span>
+                <span>
+                  <strong className="text-[var(--text-primary)] font-semibold">
+                    {topCardNutritionPct}%
+                  </strong>{" "}
+                  protein goal
+                </span>
+                <span className="text-[var(--border-input)]">·</span>
+                <span>
+                  <strong className="text-[var(--text-primary)] font-semibold">
+                    {wallets.length} active{" "}
+                    {wallets.length === 1 ? "wallet" : "wallets"}
+                  </strong>
+                </span>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -885,8 +889,25 @@ export default function DashboardPage() {
         </div>
 
         {isLoading ? (
-          <div className="rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] py-10 flex items-center justify-center">
-            <Loader mode="inline" label="Syncing schedule..." />
+          <div className="flex gap-4 overflow-x-auto no-scrollbar py-1">
+            {[1, 2, 3].map((item) => (
+              <div
+                key={item}
+                className="min-w-[310px] max-w-[340px] shrink-0 bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-4 flex items-start justify-between gap-3 shadow-2xs animate-pulse"
+              >
+                <div className="flex flex-col items-start shrink-0 pr-3.5 border-r border-[var(--border-surface)] space-y-2">
+                  <div className="h-6 w-14 rounded-lg bg-[var(--progress-track)]" />
+                  <div className="h-2.5 w-8 rounded-full bg-[var(--bg-supporting)]" />
+                  <div className="h-2.5 w-12 rounded-full bg-[var(--bg-supporting)]" />
+                </div>
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="h-3.5 w-36 rounded-full bg-[var(--progress-track)]" />
+                  <div className="h-2.5 w-24 rounded-full bg-[var(--bg-supporting)]" />
+                  <div className="h-4 w-16 rounded-full bg-[var(--bg-supporting)]" />
+                </div>
+                <div className="w-7 h-7 rounded-lg bg-[var(--bg-supporting)] shrink-0" />
+              </div>
+            ))}
           </div>
         ) : activeUpcomingAgendas.length > 0 ? (
           <div className="relative">
@@ -1054,15 +1075,22 @@ export default function DashboardPage() {
                 </button>
               </div>
 
-              <div>
-                <p className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight tabular-nums">
-                  {formatRupiah(totalBalanceIdr, isHidden)}
-                </p>
-                <p className="text-[0.7rem] text-[var(--text-muted)] mt-1">
-                  Deterministic balance · {wallets.length} active{" "}
-                  {wallets.length === 1 ? "wallet" : "wallets"}
-                </p>
-              </div>
+              {isLoading ? (
+                <div className="space-y-2 animate-pulse">
+                  <div className="h-8 w-44 rounded-lg bg-[var(--progress-track)]" />
+                  <div className="h-3 w-36 rounded-full bg-[var(--bg-supporting)]" />
+                </div>
+              ) : (
+                <div>
+                  <p className="text-2xl sm:text-3xl font-black text-[var(--text-primary)] tracking-tight tabular-nums">
+                    {formatRupiah(totalBalanceIdr, isHidden)}
+                  </p>
+                  <p className="text-[0.7rem] text-[var(--text-muted)] mt-1">
+                    Deterministic balance · {wallets.length} active{" "}
+                    {wallets.length === 1 ? "wallet" : "wallets"}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Total Income & Total Expenses */}
@@ -1237,9 +1265,6 @@ export default function DashboardPage() {
               <Apple className="w-4 h-4 text-[var(--text-muted)]" />
               <span>Today&apos;s nutrition</span>
             </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Click any nutrient card to inspect it in the ring chart
-            </p>
           </div>
           <Link
             href="/nutrition"
@@ -1251,6 +1276,27 @@ export default function DashboardPage() {
         </div>
 
         <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-6 shadow-2xs transition-colors">
+          {isLoading ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center animate-pulse">
+              <div className="lg:col-span-4 flex flex-col items-center justify-center gap-3 lg:border-r border-[var(--border-surface)] lg:pr-6">
+                <div className="h-5 w-32 rounded-full bg-[var(--bg-supporting)]" />
+                <div className="w-36 h-36 rounded-full border-8 border-[var(--bg-supporting)]" />
+                <div className="h-3 w-28 rounded-full bg-[var(--bg-supporting)]" />
+              </div>
+              <div className="lg:col-span-8 grid grid-cols-2 gap-3">
+                {[1, 2, 3, 4, 5, 6].map((item) => (
+                  <div
+                    key={item}
+                    className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-3.5 space-y-2"
+                  >
+                    <div className="h-3 w-20 rounded-full bg-[var(--progress-track)]" />
+                    <div className="h-4 w-24 rounded-lg bg-[var(--progress-track)]" />
+                    <div className="h-2 w-full rounded-full bg-[var(--bg-supporting)]" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
             {/* Kolom Kiri (4 Cols): Dynamic Donut Ring (Default: Protein) */}
             <div className="lg:col-span-4 flex flex-col items-center justify-center text-center lg:border-r border-[var(--border-surface)] lg:pr-6">
@@ -1476,6 +1522,7 @@ export default function DashboardPage() {
               )}
             </div>
           </div>
+          )}
         </div>
       </section>
     </div>

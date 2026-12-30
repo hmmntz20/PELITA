@@ -7,12 +7,13 @@ import {
   initializeDefaultUserResources,
 } from "@/lib/auth";
 import { setGoogleConnectionByEmail } from "@/lib/settings-auth-store";
+import { getAppUrl } from "@/lib/app-url";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const state = searchParams.get("state");
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const appUrl = getAppUrl(request);
 
   if (!code) {
     return NextResponse.redirect(

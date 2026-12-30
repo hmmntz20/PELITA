@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, X } from "lucide-react";
 import { Loader } from "@/components/ui/loader";
+import { authApi } from "@/lib/api";
 
 interface LogoutConfirmModalProps {
   open: boolean;
@@ -31,7 +32,7 @@ export function LogoutConfirmModal({ open, onClose }: LogoutConfirmModalProps) {
   async function handleConfirmLogout() {
     setIsLoggingOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await authApi.logout();
     } catch (err) {
       console.error("Sign out error:", err);
     } finally {

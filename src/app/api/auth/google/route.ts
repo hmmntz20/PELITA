@@ -1,9 +1,10 @@
 // src/app/api/auth/google/route.ts
 import { NextResponse } from "next/server";
+import { getAppUrl } from "@/lib/app-url";
 
 export async function GET(request: Request) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const appUrl = getAppUrl(request);
   const { searchParams } = new URL(request.url);
   const from = searchParams.get("from") === "settings" ? "settings" : "login";
 

@@ -29,7 +29,7 @@ import {
   Trash2,
   UploadCloud,
 } from "lucide-react";
-import { Loader } from "@/components/ui/loader";
+import { ApiError, nutritionApi } from "@/lib/api";
 
 type NutritionViewMode = "overview" | "analytics";
 type GoalMode = "Bulking" | "Maintenance" | "Cutting";
@@ -432,14 +432,11 @@ export default function NutritionPage() {
   const fetchNutritionData = useCallback(async (silent = false) => {
     if (!silent) setIsLoadingData(true);
     try {
-      const res = await fetch("/api/nutrition", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.config) setConfig(data.config);
-        if (typeof data.extraWaterMl === "number")
-          setExtraWaterMl(data.extraWaterMl);
-        if (Array.isArray(data.logs)) setLogs(data.logs);
-      }
+      const data = await nutritionApi.get<BodyAndGoalsConfig, NutritionLogEntry>();
+      if (data.config) setConfig(data.config);
+      if (typeof data.extraWaterMl === "number")
+        setExtraWaterMl(data.extraWaterMl);
+      if (Array.isArray(data.logs)) setLogs(data.logs);
     } catch (err) {
       console.error("Failed to fetch nutrition data:", err);
     } finally {
@@ -511,11 +508,7 @@ export default function NutritionPage() {
     const nextWater = extraWaterMl + deltaMl;
     setExtraWaterMl(nextWater);
     try {
-      await fetch("/api/nutrition", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ extraWaterMl: nextWater }),
-      });
+      await nutritionApi.updateExtraWater(nextWater);
     } catch (e) {
       console.error("Failed to update water:", e);
     }
@@ -565,14 +558,9 @@ export default function NutritionPage() {
     e.preventDefault();
     setIsSavingGoals(true);
     try {
-      const res = await fetch("/api/nutrition", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ config: draftConfig }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.config) setConfig(data.config);
+      const data = await nutritionApi.updateConfig<BodyAndGoalsConfig>(draftConfig);
+      if (data.config) {
+        setConfig(data.config);
       } else {
         setConfig(draftConfig);
       }
@@ -677,40 +665,34 @@ export default function NutritionPage() {
 
     setIsSubmittingMeal(true);
     try {
-      const res = await fetch("/api/nutrition", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mealTime: mealTimeInput,
-          dateIso: mealDateInput || todayIso,
-          timeWib: `${mealClockInput || "12:30"} WIB`,
-          mealTitle: mealTitleInput.trim(),
-          itemsSummary: summaryText,
-          proteinG: pVal,
-          fatG: fVal,
-          calories: calVal,
-          fiberG: Math.max(0, Number(fiberInput) || 0),
-          sugarG: Math.max(0, Number(sugarInput) || 0),
-          sodiumMg: Math.max(0, Math.round(Number(sodiumInput) || 0)),
-          carbsG: cVal,
-          waterMl: Math.max(0, Math.round(Number(waterInput) || 0)),
-          photoUrl: mealPhotoDataUrl,
-          photoCaption: `Logged manually · ${summaryText}`,
-        }),
+      const data = await nutritionApi.createMealLog<NutritionLogEntry>({
+        mealTime: mealTimeInput,
+        dateIso: mealDateInput || todayIso,
+        timeWib: `${mealClockInput || "12:30"} WIB`,
+        mealTitle: mealTitleInput.trim(),
+        itemsSummary: summaryText,
+        proteinG: pVal,
+        fatG: fVal,
+        calories: calVal,
+        fiberG: Math.max(0, Number(fiberInput) || 0),
+        sugarG: Math.max(0, Number(sugarInput) || 0),
+        sodiumMg: Math.max(0, Math.round(Number(sodiumInput) || 0)),
+        carbsG: cVal,
+        waterMl: Math.max(0, Math.round(Number(waterInput) || 0)),
+        photoUrl: mealPhotoDataUrl,
+        photoCaption: `Logged manually · ${summaryText}`,
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setMealFormError(data.error || "Failed to log meal.");
-        return;
-      }
 
       if (Array.isArray(data.logs)) setLogs(data.logs);
       if (mealDateInput) setSelectedTableDate(mealDateInput);
       setShowLogMealModal(false);
     } catch (err) {
-      console.error("Failed to log meal:", err);
-      setMealFormError("Network error while saving meal log.");
+      if (err instanceof ApiError) {
+        setMealFormError(err.message || "Failed to log meal.");
+      } else {
+        console.error("Failed to log meal:", err);
+        setMealFormError("Network error while saving meal log.");
+      }
     } finally {
       setIsSubmittingMeal(false);
     }
@@ -723,14 +705,10 @@ export default function NutritionPage() {
     if (!mealToDelete) return;
     setIsDeletingMeal(true);
     try {
-      const res = await fetch(
-        `/api/nutrition?id=${encodeURIComponent(mealToDelete.id)}`,
-        { method: "DELETE" }
+      const data = await nutritionApi.deleteMealLog<NutritionLogEntry>(
+        mealToDelete.id
       );
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.logs)) setLogs(data.logs);
-      }
+      if (Array.isArray(data.logs)) setLogs(data.logs);
       setMealToDelete(null);
     } catch (err) {
       console.error("Failed to delete meal log:", err);
@@ -1220,8 +1198,45 @@ export default function NutritionPage() {
           HALAMAN 1: OVERVIEW & DAILY TARGETS (INTERACTIVE 3-COLUMN CARD)
          ===================================================================== */}
       {isLoadingData ? (
-        <div className="rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] py-16 flex items-center justify-center">
-          <Loader mode="inline" label="Loading nutrition data..." />
+        <div className="flex flex-col gap-6 animate-pulse">
+          <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-5 sm:p-6 flex flex-col gap-5">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[var(--bg-supporting)] shrink-0" />
+              <div className="space-y-2">
+                <div className="h-4 w-48 rounded-full bg-[var(--progress-track)]" />
+                <div className="h-3 w-32 rounded-full bg-[var(--bg-supporting)]" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[1, 2, 3, 4].map((item) => (
+                <div
+                  key={item}
+                  className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/60 p-3.5 space-y-2"
+                >
+                  <div className="h-2.5 w-16 rounded-full bg-[var(--progress-track)]" />
+                  <div className="h-5 w-20 rounded-lg bg-[var(--progress-track)]" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            <div className="lg:col-span-4 flex flex-col items-center gap-3">
+              <div className="w-40 h-40 rounded-full border-8 border-[var(--bg-supporting)]" />
+              <div className="h-3 w-28 rounded-full bg-[var(--bg-supporting)]" />
+            </div>
+            <div className="lg:col-span-8 grid grid-cols-2 gap-3">
+              {[1, 2, 3, 4, 5, 6].map((item) => (
+                <div
+                  key={item}
+                  className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)]/50 p-3.5 space-y-2"
+                >
+                  <div className="h-3 w-20 rounded-full bg-[var(--progress-track)]" />
+                  <div className="h-4 w-24 rounded-lg bg-[var(--progress-track)]" />
+                  <div className="h-2 w-full rounded-full bg-[var(--bg-supporting)]" />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       ) : viewMode === "overview" ? (
         <div className="flex flex-col gap-6 animate-in fade-in duration-150">
