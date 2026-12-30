@@ -570,14 +570,6 @@ export function TopNav({
                 </p>
               </div>
               <div className="p-1.5 flex flex-col gap-0.5">
-                <Link
-                  href="/settings"
-                  onClick={() => setProfileOpen(false)}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition"
-                >
-                  <Settings className="w-3.5 h-3.5 text-[var(--icon-important)] shrink-0" />
-                  <span>Settings</span>
-                </Link>
                 <button
                   type="button"
                   onClick={() => {
