@@ -1,7 +1,7 @@
 // src/app/api/ai/chat/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import * as prismaModule from "@/lib/prisma";
+import { prisma } from "@/lib/prisma";
 import { ensureFinanceTables, getAllFinanceData } from "@/lib/finance-store";
 import { ensureScheduleTable } from "@/lib/schedule-store";
 import { ensureNutritionTables } from "@/lib/nutrition-store";
@@ -26,11 +26,6 @@ import {
   normalizeCookingMethod,
   parsePortionChoiceToMultiplier,
 } from "@/lib/tkpi-nutrition-db";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const prisma: any =
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (prismaModule as any).prisma || (prismaModule as any).default;
 
 // ============================================================================
 // DETERMINISTIC MULTIMODAL CACHE (PROVIDER + SHA-256 MEDIA + NOTE)
@@ -715,8 +710,9 @@ async function findRecentMealPriceFromHistory(
   if (!clean || clean.length < 3) return null;
 
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rows = await prisma.$queryRawUnsafe<any[]>(
+    const rows = await prisma.$queryRawUnsafe<
+      { amount_idr: number | string | null }[]
+    >(
       `SELECT amount_idr
        FROM pelita_finance_transactions
        WHERE type = 'Expense'
@@ -2619,7 +2615,7 @@ export async function POST(req: NextRequest) {
         text: audioFailReply,
         time: nowTimeHm,
         cards: [],
-        engineUsed: "PELITA AI · Whisper",
+        engineUsed: "PELITA AI · Voice",
         responseDurationMs,
       });
 
@@ -2631,7 +2627,7 @@ export async function POST(req: NextRequest) {
           cards: [],
           savedDomains: [],
           mealPurchasePrompt: null,
-          engineUsed: "PELITA AI · Whisper",
+          engineUsed: "PELITA AI · Voice",
           responseDurationMs,
           timestamp: nowTimeHm,
         },
@@ -2696,7 +2692,7 @@ export async function POST(req: NextRequest) {
           text: askReply,
           time: nowTimeHm,
           cards: [clarifCard],
-          engineUsed: transcribedText ? "PELITA AI · Whisper" : "PELITA AI",
+          engineUsed: transcribedText ? "PELITA AI · Voice" : "PELITA AI",
           responseDurationMs,
         });
 
@@ -2708,7 +2704,7 @@ export async function POST(req: NextRequest) {
             cards: [clarifCard],
             savedDomains: [],
             clarificationPrompt: cp,
-            engineUsed: transcribedText ? "PELITA AI · Whisper" : "PELITA AI",
+            engineUsed: transcribedText ? "PELITA AI · Voice" : "PELITA AI",
             responseDurationMs,
             timestamp: nowTimeHm,
           },
@@ -2775,7 +2771,7 @@ export async function POST(req: NextRequest) {
           text: replyText,
           time: nowTimeHm,
           cards: [waterCard],
-          engineUsed: transcribedText ? "PELITA AI · Whisper" : "PELITA AI",
+          engineUsed: transcribedText ? "PELITA AI · Voice" : "PELITA AI",
           responseDurationMs,
         });
 
@@ -2787,7 +2783,7 @@ export async function POST(req: NextRequest) {
             cards: [waterCard],
             savedDomains: ["Nutrition"],
             mealPurchasePrompt: waterPurchasePrompt,
-            engineUsed: transcribedText ? "PELITA AI · Whisper" : "PELITA AI",
+            engineUsed: transcribedText ? "PELITA AI · Voice" : "PELITA AI",
             responseDurationMs,
             timestamp: nowTimeHm,
           },
@@ -2818,7 +2814,7 @@ export async function POST(req: NextRequest) {
 
     let engineUsedLabel = hybridRes?.engineLabel || "PELITA AI";
     if (transcribedText) {
-      engineUsedLabel = `${engineUsedLabel} · Whisper`;
+      engineUsedLabel = `${engineUsedLabel} · Voice`;
     }
 
     const extracted: UnifiedAiExtraction =

@@ -4448,7 +4448,7 @@ export function AiChatPanel({
                 vnTranscriptRef.current = e.target.value;
                 setVnTranscript(e.target.value);
               }}
-              placeholder="Optional note (auto-transcribed locally by Faster-Whisper on Send)..."
+              placeholder="Optional note (auto-transcribed by Gemini on Send)..."
               className="w-full h-7 rounded-lg border border-[var(--border-surface)] bg-[var(--surface)] px-2.5 text-[0.72rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
             />
           </div>
