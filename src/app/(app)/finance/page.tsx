@@ -607,6 +607,7 @@ export default function FinancePage() {
   const [typeFilter, setTypeFilter] = useState<TransactionType | "all">("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [walletFilter, setWalletFilter] = useState<string>("all");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState<boolean>(false);
 
   // Load data dari Backend API & preferensi hideDigits dari localStorage
   // Fungsi fetch data Finance dengan dukungan silent realtime refresh
@@ -1154,12 +1155,14 @@ export default function FinancePage() {
 
   const isHidden = storageLoaded ? hideDigits : false;
 
+  const activeDropdownFilterCount =
+    (periodFilter !== "all" ? 1 : 0) +
+    (typeFilter !== "all" ? 1 : 0) +
+    (categoryFilter !== "all" ? 1 : 0) +
+    (walletFilter !== "all" ? 1 : 0);
+
   const hasActiveFilters =
-    Boolean(searchQuery) ||
-    periodFilter !== "all" ||
-    typeFilter !== "all" ||
-    categoryFilter !== "all" ||
-    walletFilter !== "all";
+    Boolean(searchQuery) || activeDropdownFilterCount > 0;
 
   return (
     <div className="w-full max-w-[1120px] mx-auto px-6 sm:px-8 py-7 flex flex-col gap-6 text-[var(--text-primary)]">
@@ -1168,9 +1171,6 @@ export default function FinancePage() {
          ===================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[0.65rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-semibold mb-1">
-            A HEALTHIER RELATIONSHIP WITH MONEY
-          </p>
           <h1 className="text-[1.85rem] sm:text-[2rem] font-black tracking-tight text-[var(--text-primary)] leading-tight">
             Finance
           </h1>
@@ -1622,8 +1622,155 @@ export default function FinancePage() {
               )}
             </div>
 
-            {/* Filter Toolbar: Search Panjang + 4 Filter Kompak Seragam */}
-            <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+            {/* Mobile Filter Bar (< md) */}
+            <div className="md:hidden flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0 flex items-center gap-2 bg-[var(--surface)] border border-[var(--border-surface)] focus-within:border-[var(--text-primary)] rounded-xl px-3 h-10 shadow-2xs text-xs transition">
+                  <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search merchant, category, wallet..."
+                    className="w-full min-w-0 bg-transparent outline-none text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      aria-label="Clear search"
+                      className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                  aria-expanded={mobileFiltersOpen}
+                  className={`h-10 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer shadow-2xs ${
+                    mobileFiltersOpen || activeDropdownFilterCount > 0
+                      ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] border-[var(--action-primary)]"
+                      : "bg-[var(--surface)] text-[var(--text-primary)] border-[var(--border-surface)] hover:bg-[var(--bg-supporting)]"
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span>Filters</span>
+                  {activeDropdownFilterCount > 0 && (
+                    <span
+                      className={`min-w-[18px] h-[18px] px-1 rounded-full text-[0.62rem] font-bold flex items-center justify-center tabular-nums ${
+                        mobileFiltersOpen || activeDropdownFilterCount > 0
+                          ? "bg-[var(--action-primary-text)] text-[var(--action-primary)]"
+                          : "bg-[var(--bg-supporting)] text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {activeDropdownFilterCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {mobileFiltersOpen && (
+                <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] p-3 flex flex-col gap-2.5 shadow-2xs animate-in fade-in duration-150">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="relative">
+                      <Calendar className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <select
+                        aria-label="Filter by time period"
+                        value={periodFilter}
+                        onChange={(e) =>
+                          setPeriodFilter(e.target.value as PeriodFilter)
+                        }
+                        className="w-full h-9 appearance-none bg-[var(--bg-supporting)] border border-[var(--border-surface)] pl-7 pr-6 rounded-lg text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] truncate"
+                      >
+                        <option value="all">All Periods</option>
+                        <option value="today">Today</option>
+                        <option value="7d">7 Days</option>
+                        <option value="30d">30 Days</option>
+                        <option value="1y">1 Year</option>
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                    </div>
+
+                    <div className="relative">
+                      <Filter className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <select
+                        aria-label="Filter by transaction type"
+                        value={typeFilter}
+                        onChange={(e) =>
+                          setTypeFilter(e.target.value as TransactionType | "all")
+                        }
+                        className="w-full h-9 appearance-none bg-[var(--bg-supporting)] border border-[var(--border-surface)] pl-7 pr-6 rounded-lg text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] truncate"
+                      >
+                        <option value="all">All Types</option>
+                        <option value="Expense">Expense</option>
+                        <option value="Income">Income</option>
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                    </div>
+
+                    <div className="relative">
+                      <Tag className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <select
+                        aria-label="Filter by category"
+                        value={categoryFilter}
+                        onChange={(e) => setCategoryFilter(e.target.value)}
+                        className="w-full h-9 appearance-none bg-[var(--bg-supporting)] border border-[var(--border-surface)] pl-7 pr-6 rounded-lg text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] truncate"
+                      >
+                        <option value="all">All Categories</option>
+                        {categoriesList.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                    </div>
+
+                    <div className="relative">
+                      <Wallet className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <select
+                        aria-label="Filter by wallet category"
+                        value={walletFilter}
+                        onChange={(e) => setWalletFilter(e.target.value)}
+                        className="w-full h-9 appearance-none bg-[var(--bg-supporting)] border border-[var(--border-surface)] pl-7 pr-6 rounded-lg text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] truncate"
+                      >
+                        <option value="all">All Wallets</option>
+                        {walletCategoriesList.map((wKind) => (
+                          <option key={wKind} value={wKind}>
+                            {wKind}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  {hasActiveFilters && (
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setPeriodFilter("all");
+                          setTypeFilter("all");
+                          setCategoryFilter("all");
+                          setWalletFilter("all");
+                        }}
+                        className="text-[0.72rem] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-2 cursor-pointer"
+                      >
+                        Reset filters
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Filter Toolbar: Search Panjang + 4 Filter Kompak Seragam (Tablet & Desktop) */}
+            <div className="hidden md:flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
               <div className="flex-1 flex items-center gap-2.5 bg-[var(--surface)] border border-[var(--border-surface)] focus-within:border-[var(--text-primary)] rounded-xl px-3.5 h-10 shadow-2xs text-xs transition min-w-0">
                 <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
                 <input
@@ -1725,7 +1872,91 @@ export default function FinancePage() {
 
             {/* Transactions Table */}
             <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl overflow-visible shadow-2xs transition-colors">
-              <div className="overflow-x-auto">
+              {/* Mobile Transaction Card List (< md) */}
+              <div className="md:hidden flex flex-col divide-y divide-[var(--border-surface)]">
+                {filteredTransactions.length > 0 ? (
+                  filteredTransactions.map((tx) => {
+                    const hasReceipt =
+                      Boolean(tx.receiptImageUrl) ||
+                      (tx.receiptItems && tx.receiptItems.length > 0);
+
+                    return (
+                      <div key={tx.id} className="p-4 flex flex-col">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-sm font-semibold text-[var(--text-primary)] line-clamp-2 min-w-0">
+                            {tx.merchant}
+                          </p>
+                          <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+                            {tx.type === "Expense" ? "− " : "+ "}
+                            {formatRupiah(tx.amountIdr, isHidden, false)}
+                          </span>
+                        </div>
+
+                        {tx.subtext && (
+                          <p className="text-xs text-[var(--text-muted)] line-clamp-2 mt-1">
+                            {tx.subtext}
+                          </p>
+                        )}
+
+                        <div className="flex items-end justify-between gap-2 mt-2">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="text-[0.7rem] text-[var(--text-muted)] tabular-nums">
+                              {tx.dateLabel}
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[var(--border-surface)] text-[0.62rem] font-semibold bg-[var(--bg-supporting)] text-[var(--text-primary)]">
+                              {tx.type === "Income" ? (
+                                <ArrowDownLeft className="w-2.5 h-2.5 text-[var(--icon-important)]" />
+                              ) : (
+                                <ArrowUpRight className="w-2.5 h-2.5 text-[var(--text-secondary)]" />
+                              )}
+                              {tx.type}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-[var(--bg-supporting)] border border-[var(--border-surface)] text-[0.62rem] font-medium text-[var(--text-secondary)]">
+                              {tx.category}
+                            </span>
+                            <span className="text-[0.66rem] font-medium text-[var(--text-secondary)] truncate">
+                              {tx.walletName}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {hasReceipt && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedReceiptTx(tx)}
+                                aria-label="View receipt"
+                                className="h-8 px-2.5 rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[var(--text-primary)] text-[0.68rem] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Paperclip className="w-3 h-3" />
+                                <span>Receipt</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setTxToDelete(tx)}
+                              aria-label="Delete transaction"
+                              className="h-8 w-8 rounded-lg border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="py-10 px-4 text-center text-xs text-[var(--text-muted)] flex flex-col items-center gap-1.5">
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      No transactions recorded yet
+                    </p>
+                    <p className="text-[0.7rem]">
+                      Tap &ldquo;Record Transaction&rdquo; to log an income or expense.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[0.68rem] font-semibold uppercase tracking-wider text-[var(--text-muted)]">

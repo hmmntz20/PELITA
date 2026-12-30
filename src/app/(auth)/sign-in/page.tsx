@@ -7,32 +7,6 @@ import { Suspense, useEffect, useState, useTransition } from "react";
 import { Calendar } from "lucide-react";
 import { Loader } from "@/components/ui/loader";
 
-// Hanya untuk diagnosis di mode development (muncul di bawah loader saat tombol uji diklik)
-function LoaderDebug() {
-  const [info, setInfo] = useState("");
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const reduced = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
-      const running = document
-        .getAnimations()
-        .filter((a) => a.playState === "running").length;
-      setInfo(
-        `reduced-motion: ${reduced ? "ON (JS random bar tetap aktif)" : "OFF"} · transisi berjalan: ${running}`
-      );
-    }, 400);
-    return () => clearTimeout(timer);
-  }, []);
-
-  return (
-    <p className="absolute bottom-8 text-xs text-[var(--text-muted)] font-mono">
-      {info}
-    </p>
-  );
-}
-
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -49,8 +23,6 @@ function SignInForm() {
   const [isGoogleRedirecting, setIsGoogleRedirecting] = useState(false);
   // true selama navigasi router.push ke dashboard berlangsung
   const [isRedirecting, startRedirect] = useTransition();
-  // Hanya untuk pengujian: tampilkan loader selama 5 detik
-  const [isPreviewingLoader, setIsPreviewingLoader] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [devVerifyUrl, setDevVerifyUrl] = useState<string | null>(null);
 
@@ -71,11 +43,6 @@ function SignInForm() {
     window.addEventListener("pageshow", handlePageShow);
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
-
-  function previewLoader() {
-    setIsPreviewingLoader(true);
-    setTimeout(() => setIsPreviewingLoader(false), 5000);
-  }
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -148,24 +115,19 @@ function SignInForm() {
   }
 
   const isBusy = isLoading || isRedirecting || isGoogleRedirecting;
-  const showFullscreenLoader =
-    isRedirecting || isGoogleRedirecting || isPreviewingLoader;
+  const showFullscreenLoader = isRedirecting || isGoogleRedirecting;
 
-  const fullscreenLabel = isPreviewingLoader
-    ? "Previewing PELITA Loader..."
-    : isGoogleRedirecting
+  const fullscreenLabel = isGoogleRedirecting
     ? "Connecting to Google..."
     : "Entering Dashboard...";
 
   return (
     <>
       {showFullscreenLoader && (
-        <Loader mode="fullscreen" variant="auto" label={fullscreenLabel}>
-          {isPreviewingLoader && <LoaderDebug />}
-        </Loader>
+        <Loader mode="fullscreen" variant="auto" label={fullscreenLabel} />
       )}
 
-      <div className="w-full max-w-sm bg-[var(--surface)] rounded-2xl shadow-sm border border-[var(--border-surface)] p-7 flex flex-col gap-5 transition-colors duration-200">
+      <div className="w-full max-w-md mx-auto bg-[var(--surface)] rounded-2xl shadow-sm border border-[var(--border-surface)] p-5 sm:p-7 flex flex-col gap-5 transition-colors duration-200">
         {/* Icon banner */}
         <div className="w-full h-20 bg-[var(--bg-supporting)] rounded-xl flex items-center justify-center border border-[var(--border-surface)] transition-colors">
           <Calendar
@@ -176,9 +138,6 @@ function SignInForm() {
 
         {/* Label + Title */}
         <div>
-          <p className="text-[0.6rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-medium mb-1">
-            Welcome back
-          </p>
           <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Sign In
           </h2>
@@ -284,14 +243,14 @@ function SignInForm() {
                 disabled={isBusy}
                 placeholder="you@example.com"
                 required
-                className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50"
+                className="w-full h-11 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50"
               />
             </div>
           </div>
 
           {/* Password */}
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="signin-password"
                 className="text-xs font-medium text-[var(--text-secondary)]"
@@ -340,7 +299,7 @@ function SignInForm() {
                 disabled={isBusy}
                 placeholder="At least 8 characters"
                 required
-                className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50"
+                className="w-full h-11 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50"
               />
               <button
                 type="button"
@@ -452,7 +411,7 @@ function SignInForm() {
           type="button"
           disabled={isBusy}
           onClick={handleGoogleSignIn}
-          className="w-full h-10 rounded-xl border border-[var(--border-input)] bg-transparent text-sm font-medium text-[var(--text-secondary)] flex items-center justify-center gap-2.5 hover:bg-[var(--bg-supporting)] hover:text-[var(--text-primary)] active:translate-y-px transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full h-11 rounded-xl border border-[var(--border-input)] bg-transparent text-sm font-medium text-[var(--text-secondary)] flex items-center justify-center gap-2.5 hover:bg-[var(--bg-supporting)] hover:text-[var(--text-primary)] active:translate-y-px transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isGoogleRedirecting ? (
             <Loader mode="inline" label="Connecting to Google..." />
@@ -501,17 +460,6 @@ function SignInForm() {
             Sign Up
           </Link>
         </p>
-
-        {/* Tombol Uji Loader 5 Detik (Hanya tampil saat mode development) */}
-        {process.env.NODE_ENV !== "production" && (
-          <button
-            type="button"
-            onClick={previewLoader}
-            className="mt-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] underline transition text-center cursor-pointer"
-          >
-            [Dev] Test PELITA Fullscreen Loader (5s)
-          </button>
-        )}
       </div>
     </>
   );

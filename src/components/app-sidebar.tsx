@@ -3,18 +3,17 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   LayoutGrid,
   Calendar,
   Wallet,
   Apple,
   Settings,
-  ShieldCheck,
   LogOut,
-  X,
+  Bot,
 } from "lucide-react";
-import { Loader } from "@/components/ui/loader";
+import { LogoutConfirmModal } from "@/components/logout-confirm-modal";
 import {
   SETTINGS_STORAGE_KEY,
   SETTINGS_SYNC_EVENT,
@@ -25,7 +24,12 @@ interface NavItem {
   href: string;
   label: string;
   badge?: number;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}
+
+interface AppSidebarProps {
+  aiChatOpen?: boolean;
+  onOpenAiChat?: () => void;
 }
 
 function getTodayIsoString(): string {
@@ -36,12 +40,10 @@ function getTodayIsoString(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function AppSidebar() {
+export function AppSidebar({ aiChatOpen = false, onOpenAiChat }: AppSidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
 
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const [scheduleBadgeCount, setScheduleBadgeCount] = useState<number>(0);
 
@@ -134,29 +136,6 @@ export function AppSidebar() {
     };
   }, [fetchScheduleBadgeCount, syncUserIdentity]);
 
-  useEffect(() => {
-    if (!showLogoutModal) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isLoggingOut) {
-        setShowLogoutModal(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showLogoutModal, isLoggingOut]);
-
-  async function handleConfirmLogout() {
-    setIsLoggingOut(true);
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch (err) {
-      console.error("Sign out error:", err);
-    } finally {
-      router.push("/sign-in");
-      router.refresh();
-    }
-  }
-
   const navItems: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
     {
@@ -173,45 +152,82 @@ export function AppSidebar() {
   const userInitial = (userDisplayName.trim()[0] || "H").toUpperCase();
   const showGoogleAvatar = Boolean(userAvatarUrl && !avatarLoadError);
 
+  const isRouteActive = (href: string) =>
+    pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
+
+  function renderAvatar(sizeClass: string, textClass = "text-xs") {
+    return showGoogleAvatar ? (
+      <img
+        src={userAvatarUrl}
+        alt={userDisplayName}
+        referrerPolicy="no-referrer"
+        onError={() => setAvatarLoadError(true)}
+        className={`${sizeClass} rounded-full object-cover border border-[var(--border-surface)] shrink-0`}
+      />
+    ) : (
+      <div
+        className={`${sizeClass} ${textClass} rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 font-bold`}
+      >
+        {userInitial}
+      </div>
+    );
+  }
+
+  function renderRailTooltip(label: string) {
+    return (
+      <span
+        role="tooltip"
+        className="xl:hidden pointer-events-none absolute left-full top-1/2 -translate-y-1/2 ml-3 z-50 whitespace-nowrap rounded-lg bg-[var(--action-primary)] text-[var(--action-primary-text)] text-[0.72rem] font-semibold px-2.5 py-1.5 shadow-lg opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0 transition-all duration-150"
+      >
+        {label}
+      </span>
+    );
+  }
+
   return (
     <>
-      <aside className="w-[250px] shrink-0 flex flex-col border-r border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] h-full select-none transition-colors duration-200">
+      {/* =====================================================================
+          DESKTOP (≥1280px): FULL SIDEBAR · TABLET (768–1279px): ICON RAIL
+         ===================================================================== */}
+      <aside className="hidden md:flex relative z-40 w-[76px] xl:w-[250px] shrink-0 flex-col border-r border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] h-full select-none transition-[width,background-color] duration-300 ease-out">
         {/* Brand Logo */}
-        <div className="px-[18px] pt-5 pb-3">
-          <Link href="/dashboard" className="flex items-center gap-2.5 group">
-            <div className="w-[35px] h-[35px] bg-[var(--action-primary)] rounded-[10px] flex items-center justify-center gap-[2.5px] shrink-0 shadow-2xs transition-colors">
+        <div className="pt-5 pb-3 px-0 xl:px-[18px] flex justify-center xl:justify-start">
+          <Link
+            href="/dashboard"
+            aria-label="PELITA Dashboard"
+            className="group relative flex items-center gap-2.5"
+          >
+            <div className="w-[35px] h-[35px] bg-[var(--action-primary)] rounded-[10px] flex items-center justify-center gap-[2.5px] shrink-0 shadow-2xs transition-transform group-hover:scale-105">
               <span className="w-[3px] h-[13px] bg-[var(--action-primary-text)] rounded-full inline-block" />
               <span className="w-[3px] h-[19px] bg-[var(--action-primary-text)] rounded-full inline-block" />
               <span className="w-[3px] h-[11px] bg-[var(--action-primary-text)] rounded-full inline-block" />
             </div>
-            <div className="flex items-start">
-              <span className="text-[1.35rem] font-black tracking-wider text-[var(--text-primary)] leading-none">
-                PELITA
-              </span>
-            </div>
+            <span className="hidden xl:inline text-[1.35rem] font-black tracking-wider text-[var(--text-primary)] leading-none">
+              PELITA
+            </span>
           </Link>
         </div>
 
-        {/* Workspace Section Header */}
-        <div className="px-[18px] mt-8 mb-2">
-          <p className="text-[0.68rem] tracking-[0.2em] uppercase text-[var(--text-muted)] font-semibold">
-            WORKSPACE
-          </p>
-        </div>
+        {/* Divider below brand header (consistent in full & minimized states) */}
+        <div
+          aria-hidden="true"
+          className="mx-auto xl:mx-[18px] my-3 h-px w-8 xl:w-auto bg-[var(--border-surface)]"
+        />
 
         {/* Navigation Items */}
-        <nav className="flex flex-col gap-[7px] px-[18px] flex-1 overflow-y-auto">
+        <nav className="flex flex-col gap-[7px] px-3.5 xl:px-[18px] flex-1 overflow-visible xl:overflow-y-auto">
           {navItems.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== "/dashboard" && pathname.startsWith(item.href));
+            const isActive = isRouteActive(item.href);
             const IconComponent = item.icon;
+            const hasBadge = item.badge !== undefined;
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center justify-between px-3.5 h-[47px] rounded-xl transition-all ${
+                aria-label={item.label}
+                aria-current={isActive ? "page" : undefined}
+                className={`group relative flex items-center justify-center xl:justify-between h-[47px] w-[47px] xl:w-auto mx-auto xl:mx-0 xl:px-3.5 rounded-xl transition-all outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-primary)]/25 ${
                   isActive
                     ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] font-bold shadow-2xs"
                     : "text-[var(--text-secondary)] font-medium hover:bg-[var(--bg-supporting)] hover:text-[var(--text-primary)]"
@@ -222,15 +238,18 @@ export function AppSidebar() {
                     className={`w-[18px] h-[18px] shrink-0 ${
                       isActive
                         ? "text-[var(--action-primary-text)]"
-                        : "text-[var(--text-secondary)]"
+                        : "text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]"
                     }`}
                   />
-                  <span className="text-[0.875rem]">{item.label}</span>
+                  <span className="hidden xl:inline text-[0.875rem]">
+                    {item.label}
+                  </span>
                 </div>
-                {item.badge !== undefined && (
+
+                {hasBadge && (
                   <span
                     title="Today's active & overdue agendas"
-                    className={`text-xs px-2 py-0.5 rounded-md border font-medium tabular-nums ${
+                    className={`hidden xl:inline-block text-xs px-2 py-0.5 rounded-md border font-medium tabular-nums ${
                       isActive
                         ? "border-[var(--action-primary-text)]/20 bg-[var(--action-primary-text)]/15 text-[var(--action-primary-text)]"
                         : "border-[var(--border-input)] text-[var(--text-muted)] bg-[var(--surface)]"
@@ -239,32 +258,54 @@ export function AppSidebar() {
                     {item.badge}
                   </span>
                 )}
+
+                {hasBadge && (item.badge ?? 0) > 0 && (
+                  <span className="xl:hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[0.56rem] font-bold flex items-center justify-center ring-2 ring-[var(--surface)] tabular-nums">
+                    {(item.badge ?? 0) > 99 ? "99+" : item.badge}
+                  </span>
+                )}
+
+                {renderRailTooltip(
+                  hasBadge && (item.badge ?? 0) > 0
+                    ? `${item.label} · ${item.badge}`
+                    : item.label
+                )}
               </Link>
             );
           })}
         </nav>
 
         {/* Dynamic User Profile Card */}
-        <div className="px-[18px] pb-[18px] pt-3 border-t border-[var(--border-surface)]">
-          <div className="rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)] p-2.5 flex items-center justify-between transition-colors">
+        <div className="px-3.5 xl:px-[18px] pb-[18px] pt-3 border-t border-[var(--border-surface)]">
+          {/* Rail variant */}
+          <div className="xl:hidden flex flex-col items-center gap-2">
+            <Link
+              href="/settings"
+              aria-label="Open account settings"
+              className="group relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--text-primary)]/25"
+            >
+              {renderAvatar("w-9 h-9")}
+              {renderRailTooltip(userDisplayName)}
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowLogoutModal(true)}
+              aria-label="Sign out"
+              className="group relative w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              {renderRailTooltip("Sign out")}
+            </button>
+          </div>
+
+          {/* Full variant */}
+          <div className="hidden xl:flex rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)] p-2.5 items-center justify-between transition-colors">
             <Link
               href="/settings"
               className="flex items-center gap-2.5 min-w-0 flex-1 group"
               title="Open account settings"
             >
-              {showGoogleAvatar ? (
-                <img
-                  src={userAvatarUrl}
-                  alt={userDisplayName}
-                  referrerPolicy="no-referrer"
-                  onError={() => setAvatarLoadError(true)}
-                  className="w-7 h-7 rounded-full object-cover border border-[var(--border-surface)] shrink-0"
-                />
-              ) : (
-                <div className="w-7 h-7 rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 text-xs font-bold">
-                  {userInitial}
-                </div>
-              )}
+              {renderAvatar("w-7 h-7")}
               <div className="min-w-0">
                 <p className="text-[0.78rem] font-bold text-[var(--text-primary)] truncate leading-tight group-hover:underline">
                   {userDisplayName}
@@ -287,74 +328,73 @@ export function AppSidebar() {
         </div>
       </aside>
 
-      {/* LOGOUT CONFIRMATION MODAL POPUP */}
-      {showLogoutModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="logout-modal-title"
-          className="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150 select-none"
-          onClick={() => {
-            if (!isLoggingOut) setShowLogoutModal(false);
-          }}
+      {/* =====================================================================
+          MOBILE (<768px): UNIFIED FLOATING CAPSULE NAVBAR + INTEGRATED AI
+         ===================================================================== */}
+      {!aiChatOpen && (
+        <nav
+          aria-label="Primary navigation"
+          className="md:hidden fixed inset-x-6 sm:inset-x-8 bottom-[calc(env(safe-area-inset-bottom)+16px)] z-40 flex items-center justify-between p-1.5 rounded-full bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border-surface)] shadow-[0_14px_36px_-12px_rgba(0,0,0,0.45)] select-none"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] p-6 shadow-2xl flex flex-col gap-5 animate-in zoom-in-95 duration-150"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
-                <LogOut className="w-4 h-4 text-[var(--icon-important)]" />
-              </div>
-              <button
-                type="button"
-                disabled={isLoggingOut}
-                onClick={() => setShowLogoutModal(false)}
-                aria-label="Close dialog"
-                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+          {navItems.map((item) => {
+            const isActive = isRouteActive(item.href);
+            const IconComponent = item.icon;
+            const badge = item.badge ?? 0;
 
-            <div>
-              <h3
-                id="logout-modal-title"
-                className="text-base font-bold text-[var(--text-primary)] tracking-tight"
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-label={item.label}
+                aria-current={isActive ? "page" : undefined}
+                className={`w-11 h-11 rounded-full flex items-center justify-center relative shrink-0 transition-all ${
+                  isActive
+                    ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-xs"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-supporting)]"
+                }`}
               >
-                Sign out of PELITA?
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed">
-                Your current session will be ended. You will need to sign in
-                again to access your workspace.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={isLoggingOut}
-                onClick={() => setShowLogoutModal(false)}
-                className="flex-1 h-10 rounded-xl border border-[var(--border-input)] bg-transparent text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] transition cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isLoggingOut}
-                onClick={handleConfirmLogout}
-                className="flex-1 h-10 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
-              >
-                {isLoggingOut ? (
-                  <Loader mode="inline" size="xs" label="Signing out..." />
-                ) : (
-                  "Sign Out"
+                <IconComponent
+                  className="w-[19px] h-[19px]"
+                  strokeWidth={isActive ? 2.2 : 1.9}
+                />
+                {badge > 0 && (
+                  <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[0.52rem] font-bold flex items-center justify-center ring-2 ring-[var(--surface)] tabular-nums">
+                    {badge > 99 ? "99+" : badge}
+                  </span>
                 )}
-              </button>
-            </div>
-          </div>
-        </div>
+              </Link>
+            );
+          })}
+
+          <span
+            aria-hidden="true"
+            className="w-px h-6 bg-[var(--border-surface)] shrink-0"
+          />
+
+          <button
+            type="button"
+            onClick={() => onOpenAiChat?.()}
+            aria-label="Open PELITA AI"
+            aria-expanded={aiChatOpen}
+            className={`w-11 h-11 rounded-full flex items-center justify-center relative shrink-0 transition-all cursor-pointer ${
+              aiChatOpen
+                ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-xs"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-supporting)]"
+            }`}
+          >
+            <Bot className="w-[19px] h-[19px]" strokeWidth={2} />
+            <span
+              aria-hidden="true"
+              className="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[var(--surface)]"
+            />
+          </button>
+        </nav>
       )}
+
+      <LogoutConfirmModal
+        open={showLogoutModal}
+        onClose={() => setShowLogoutModal(false)}
+      />
     </>
   );
 }

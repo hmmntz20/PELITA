@@ -1156,9 +1156,6 @@ export default function NutritionPage() {
          ===================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[0.65rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-semibold mb-1">
-            SMALL HABITS, STRONGER YOU
-          </p>
           <h1 className="text-[1.85rem] sm:text-[2rem] font-black tracking-tight text-[var(--text-primary)] leading-tight">
             Nutrition Tracking
           </h1>
@@ -1896,7 +1893,113 @@ export default function NutritionPage() {
 
             {/* Table with Separated 8 Nutrient Columns + Action Delete */}
             <div className="bg-[var(--surface)] border border-[var(--border-surface)] rounded-2xl overflow-visible shadow-2xs transition-colors">
-              <div className="overflow-x-auto">
+              {/* Mobile Meal Card List (< md) */}
+              <div className="md:hidden flex flex-col divide-y divide-[var(--border-surface)]">
+                {logsForSelectedDate.length > 0 ? (
+                  <>
+                    {logsForSelectedDate.map((log) => (
+                      <div key={log.id} className="p-4 flex flex-col gap-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-[var(--border-surface)] text-[0.62rem] font-semibold bg-[var(--bg-supporting)] text-[var(--text-primary)] mb-1">
+                              {log.mealTime}
+                            </span>
+                            <p className="text-sm font-semibold text-[var(--text-primary)] line-clamp-2">
+                              {log.mealTitle}
+                            </p>
+                          </div>
+                          <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+                            {log.calories} kcal
+                          </span>
+                        </div>
+
+                        {log.itemsSummary && (
+                          <p className="text-xs text-[var(--text-muted)] line-clamp-2">
+                            {log.itemsSummary}
+                          </p>
+                        )}
+
+                        <div className="grid grid-cols-4 gap-1.5 text-[0.66rem] tabular-nums">
+                          <div className="rounded-lg bg-[var(--bg-supporting)] border border-[var(--border-surface)] px-2 py-1">
+                            <span className="block text-[0.58rem] text-[var(--text-muted)]">Protein</span>
+                            <span className="font-bold text-[var(--text-primary)]">{log.proteinG}g</span>
+                          </div>
+                          <div className="rounded-lg bg-[var(--bg-supporting)] border border-[var(--border-surface)] px-2 py-1">
+                            <span className="block text-[0.58rem] text-[var(--text-muted)]">Carbs</span>
+                            <span className="font-semibold text-[var(--text-secondary)]">{log.carbsG}g</span>
+                          </div>
+                          <div className="rounded-lg bg-[var(--bg-supporting)] border border-[var(--border-surface)] px-2 py-1">
+                            <span className="block text-[0.58rem] text-[var(--text-muted)]">Fat</span>
+                            <span className="font-semibold text-[var(--text-secondary)]">{log.fatG}g</span>
+                          </div>
+                          <div className="rounded-lg bg-[var(--bg-supporting)] border border-[var(--border-surface)] px-2 py-1">
+                            <span className="block text-[0.58rem] text-[var(--text-muted)]">Water</span>
+                            <span className="font-semibold text-[var(--text-secondary)]">{log.waterMl}ml</span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.66rem] text-[var(--text-muted)] tabular-nums">
+                            <span>Fiber {log.fiberG}g</span>
+                            <span>Sugar {log.sugarG}g</span>
+                            <span>Na {log.sodiumMg}mg</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setImgError(false);
+                                setSelectedPhotoMeal(log);
+                              }}
+                              aria-label="View meal photo"
+                              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg border border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[var(--text-primary)] text-[0.68rem] font-semibold cursor-pointer"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>Photo</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMealToDelete(log)}
+                              aria-label="Delete meal"
+                              className="h-8 w-8 rounded-lg border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+
+                    <div className="p-4 bg-[var(--bg-supporting)]/75 rounded-b-2xl flex flex-col gap-2">
+                      <div className="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
+                        <span>Daily Total ({logsForSelectedDate.length} Meals)</span>
+                        <span className="tabular-nums">{tableDayTotals.calories} kcal</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.68rem] text-[var(--text-secondary)] tabular-nums">
+                        <span>P: <strong className="text-[var(--text-primary)]">{tableDayTotals.protein}g</strong></span>
+                        <span>C: {tableDayTotals.carbs}g</span>
+                        <span>F: {tableDayTotals.fat}g</span>
+                        <span>Fiber: {tableDayTotals.fiber}g</span>
+                        <span>Sugar: {tableDayTotals.sugar}g</span>
+                        <span>Na: {tableDayTotals.sodium}mg</span>
+                        <span>Water: {tableDayTotals.water}ml</span>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="py-10 px-4 text-center text-xs text-[var(--text-muted)] flex flex-col items-center gap-1.5">
+                    <p className="font-semibold text-[var(--text-primary)]">
+                      No meal logs recorded on{" "}
+                      {formatScheduleStyleDate(selectedTableDate)}
+                    </p>
+                    <p className="text-[0.7rem]">
+                      Tap &ldquo;Log Meal (Multi-Item)&rdquo; to add a meal entry manually.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-[var(--border-surface)] bg-[var(--bg-supporting)] text-[0.68rem] font-semibold uppercase tracking-wider text-[var(--text-muted)]">

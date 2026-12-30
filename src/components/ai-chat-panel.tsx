@@ -35,7 +35,8 @@ import {
   Lock,
   MessageSquarePlus,
 } from "lucide-react";
-import { Loader, PelitaBars } from "@/components/ui/loader";
+import { PelitaBars } from "@/components/ui/loader";
+import { AiChatMessagesSkeleton } from "@/components/ai-chat-skeleton";
 import {
   SETTINGS_STORAGE_KEY,
   SETTINGS_SYNC_EVENT,
@@ -59,6 +60,10 @@ interface AiChatPanelProps {
   onResizeStart?: (e: React.MouseEvent) => void;
   isResizing?: boolean;
   onClose?: () => void;
+  /** "docked" = resizable right column (≥1024px); "overlay" = fullscreen (mobile) / drawer (tablet) */
+  variant?: "docked" | "overlay";
+  /** Visibility for overlay variant */
+  open?: boolean;
 }
 
 interface AttachedFileItem {
@@ -517,7 +522,11 @@ export function AiChatPanel({
   width,
   onResizeStart,
   isResizing,
+  onClose,
+  variant = "docked",
+  open = true,
 }: AiChatPanelProps) {
+  const isOverlay = variant === "overlay";
   const router = useRouter();
   const [inputValue, setInputValue] = useState("");
   const [showAttachMenu, setShowAttachMenu] = useState(false);
@@ -584,6 +593,16 @@ export function AiChatPanel({
   const [cameraError, setCameraError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+
+  // Overlay mode: Escape closes the panel (unless camera viewfinder is active)
+  useEffect(() => {
+    if (!isOverlay || !open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !showCameraModal) onClose?.();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOverlay, open, showCameraModal, onClose]);
 
   // Interactive Prompts State
   const [purchasePromptState, setPurchasePromptState] = useState<
@@ -2327,12 +2346,21 @@ export function AiChatPanel({
 
   return (
     <aside
-      style={{ width: `${width}px` }}
+      inert={isOverlay && !open}
+      aria-label="PELITA AI Assistant"
       onDragEnter={handlePanelDragEnter}
       onDragLeave={handlePanelDragLeave}
       onDragOver={handlePanelDragOver}
       onDrop={handlePanelDrop}
-      className="relative shrink-0 flex flex-col border-l border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-primary)] select-none overflow-hidden"
+      className={
+        isOverlay
+          ? `fixed inset-0 z-[60] h-[100dvh] w-full flex flex-col bg-[var(--surface)] text-[var(--text-primary)] select-none overflow-hidden transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] md:left-auto md:w-[min(440px,100vw)] md:border-l md:border-[var(--border-surface)] md:shadow-2xl ${
+              open
+                ? "translate-y-0 md:translate-x-0 opacity-100"
+                : "translate-y-full md:translate-y-0 md:translate-x-full opacity-0 pointer-events-none"
+            }`
+          : "relative w-full h-full flex flex-col bg-[var(--surface)] text-[var(--text-primary)] select-none overflow-hidden"
+      }
     >
       <input
         ref={fileInputRef}
@@ -2439,26 +2467,32 @@ export function AiChatPanel({
         </div>
       )}
 
-      <div
-        onMouseDown={onResizeStart}
-        className={`absolute -left-1.5 top-0 bottom-0 w-3 cursor-col-resize z-30 group flex items-center justify-center ${
-          isResizing
-            ? "bg-[var(--text-primary)]/15"
-            : "hover:bg-[var(--text-primary)]/10"
-        }`}
-        title="Drag to resize panel"
-      >
+      {!isOverlay && (
         <div
-          className={`w-[2px] h-8 rounded-full transition-colors ${
+          onMouseDown={onResizeStart}
+          className={`absolute -left-1.5 top-0 bottom-0 w-3 cursor-col-resize z-30 group flex items-center justify-center ${
             isResizing
-              ? "bg-[var(--text-primary)]"
-              : "bg-transparent group-hover:bg-[var(--text-muted)]"
+              ? "bg-[var(--text-primary)]/15"
+              : "hover:bg-[var(--text-primary)]/10"
           }`}
-        />
-      </div>
+          title="Drag to resize panel"
+        >
+          <div
+            className={`w-[2px] h-8 rounded-full transition-colors ${
+              isResizing
+                ? "bg-[var(--text-primary)]"
+                : "bg-transparent group-hover:bg-[var(--text-muted)]"
+            }`}
+          />
+        </div>
+      )}
 
       {/* Header — Warna ikon sama dengan PELITA AI Engine + Dot Hijau Online */}
-      <div className="h-[68px] shrink-0 flex items-center justify-between px-4 border-b border-[var(--border-surface)]">
+      <div
+        className={`shrink-0 flex items-center justify-between px-4 border-b border-[var(--border-surface)] ${
+          isOverlay ? "h-[60px] md:h-[68px]" : "h-[68px]"
+        }`}
+      >
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-[var(--bg-supporting)] border border-[var(--border-surface)] flex items-center justify-center shrink-0">
             <Bot className="w-4 h-4 text-[var(--icon-important)]" />
@@ -2475,11 +2509,25 @@ export function AiChatPanel({
             </div>
           </div>
         </div>
-        <div
-          className="p-1.5 rounded-lg text-[var(--text-muted)] bg-[var(--bg-supporting)] border border-[var(--border-surface)] shrink-0"
-          title="Privacy Protected"
-        >
-          <ShieldCheck className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            className="p-1.5 rounded-lg text-[var(--text-muted)] bg-[var(--bg-supporting)] border border-[var(--border-surface)] shrink-0"
+            title="Privacy Protected"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
+          </div>
+          {isOverlay && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close PELITA AI"
+              title="Close"
+              className="h-9 w-9 rounded-xl border border-[var(--border-surface)] bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-supporting)] flex items-center justify-center active:scale-95 transition cursor-pointer"
+            >
+              <ChevronDown className="w-4 h-4 md:hidden" />
+              <X className="w-4 h-4 hidden md:block" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -2490,9 +2538,7 @@ export function AiChatPanel({
         className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-4 py-5 flex flex-col gap-5 select-text"
       >
         {isLoadingHistory ? (
-          <div className="py-12 flex items-center justify-center shrink-0">
-            <Loader label="Loading chat..." mode="inline" />
-          </div>
+          <AiChatMessagesSkeleton />
         ) : (
           <>
             {hasOlderMessages && (
@@ -4446,7 +4492,7 @@ export function AiChatPanel({
                     ? "Add a note (e.g., 'Without rice / tanpa nasi')..."
                     : "Ask PELITA or paste image (Ctrl+V)..."
                 }
-                className="flex-1 min-w-0 bg-transparent px-2.5 text-[0.78rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:cursor-not-allowed"
+                className="flex-1 min-w-0 bg-transparent px-2.5 text-base md:text-[0.78rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:cursor-not-allowed"
               />
             </div>
 
@@ -4473,7 +4519,11 @@ export function AiChatPanel({
           </div>
         )}
       </div>
-      <p className="text-center text-[0.58rem] text-[var(--text-muted)] pb-2.5 px-4 shrink-0">
+      <p
+        className={`text-center text-[0.58rem] text-[var(--text-muted)] px-4 shrink-0 ${
+          isOverlay ? "pb-[calc(env(safe-area-inset-bottom)+10px)]" : "pb-2.5"
+        }`}
+      >
         Private by design. Powered by your context.
       </p>
     </aside>

@@ -90,7 +90,7 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="w-full max-w-sm bg-[var(--surface)] rounded-2xl shadow-sm border border-[var(--border-surface)] p-7 flex flex-col gap-5 transition-colors duration-200">
+    <div className="w-full max-w-md mx-auto bg-[var(--surface)] rounded-2xl shadow-sm border border-[var(--border-surface)] p-5 sm:p-7 flex flex-col gap-5 transition-colors duration-200">
       {/* Success screen after account creation */}
       {successData ? (
         <div className="flex flex-col gap-4 text-center py-2 animate-in fade-in duration-300">
@@ -156,9 +156,6 @@ export default function SignUpPage() {
 
           {/* Label + Title */}
           <div>
-            <p className="text-[0.6rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-medium mb-1">
-              A fresh start
-            </p>
             <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               Create Account
             </h2>
@@ -230,7 +227,7 @@ export default function SignUpPage() {
                   disabled={isLoading}
                   placeholder="Your name"
                   required
-                  className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50"
+                  className="w-full h-11 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50"
                 />
               </div>
             </div>
@@ -278,7 +275,7 @@ export default function SignUpPage() {
                   disabled={isLoading}
                   placeholder="you@example.com"
                   required
-                  className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50"
+                  className="w-full h-11 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50"
                 />
               </div>
             </div>
@@ -326,7 +323,7 @@ export default function SignUpPage() {
                   disabled={isLoading}
                   placeholder="At least 8 characters (letters & numbers)"
                   required
-                  className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50 [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
+                  className="w-full h-11 rounded-lg border border-[var(--border-input)] bg-transparent pl-9 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] focus:ring-2 focus:ring-[var(--text-primary)]/10 transition disabled:opacity-50 [&::-ms-reveal]:hidden [&::-webkit-credentials-auto-fill-button]:hidden"
                 />
                 <button
                   type="button"
@@ -421,36 +418,6 @@ export default function SignUpPage() {
               )}
             </button>
           </form>
-
-          {/* Email verification notice */}
-          <div className="flex items-center justify-center gap-1.5 text-[0.7rem] text-[var(--text-muted)]">
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <circle
-                cx="6"
-                cy="6"
-                r="5"
-                stroke="currentColor"
-                strokeWidth="1"
-              />
-              <line
-                x1="6"
-                y1="5"
-                x2="6"
-                y2="9"
-                stroke="currentColor"
-                strokeWidth="1"
-                strokeLinecap="round"
-              />
-              <circle cx="6" cy="3.5" r="0.5" fill="currentColor" />
-            </svg>
-            Email verification required after sign up
-          </div>
 
           {/* Footer */}
           <p className="text-center text-xs text-[var(--text-muted)]">

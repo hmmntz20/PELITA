@@ -281,13 +281,13 @@ export function DashboardSkeleton({
   label = "Syncing workspace...",
 }: DashboardSkeletonProps) {
   return (
-    <div className="w-full space-y-6 animate-in fade-in duration-200">
-      <div className="flex items-center justify-between rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] px-5 py-4 shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
-        <div className="space-y-2">
+    <div className="w-full max-w-[1120px] mx-auto px-6 sm:px-8 py-7 space-y-6 animate-in fade-in duration-200">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-surface)] bg-[var(--surface)] px-5 py-4 shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
+        <div className="space-y-2 min-w-0">
           <div className="h-3 w-24 rounded-full bg-[var(--progress-track)] animate-pulse" />
-          <div className="h-6 w-48 rounded-lg bg-[var(--bg-supporting)] animate-pulse" />
+          <div className="h-6 w-40 sm:w-48 max-w-full rounded-lg bg-[var(--bg-supporting)] animate-pulse" />
         </div>
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)] px-3.5 py-2">
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--border-surface)] bg-[var(--bg-supporting)] px-3.5 py-2 shrink-0">
           <PelitaBars size="sm" tone="theme" />
           <span className="text-xs font-medium text-[var(--text-secondary)]">
             {label}

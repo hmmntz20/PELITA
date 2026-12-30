@@ -94,7 +94,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="w-full max-w-sm bg-[var(--surface)] rounded-2xl shadow-sm border border-[var(--border-surface)] p-7 flex flex-col gap-5 transition-colors duration-200">
+    <div className="w-full max-w-md mx-auto bg-[var(--surface)] rounded-2xl shadow-sm border border-[var(--border-surface)] p-5 sm:p-7 flex flex-col gap-5 transition-colors duration-200">
       {/* Icon banner */}
       <div className="w-full h-20 bg-[var(--bg-supporting)] rounded-xl flex items-center justify-center border border-[var(--border-surface)] transition-colors">
         <KeyRound
@@ -105,9 +105,6 @@ export default function ForgotPasswordPage() {
 
       {/* Label + Title */}
       <div>
-        <p className="text-[0.6rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-medium mb-1">
-          LOCAL ACCOUNT RECOVERY
-        </p>
         <h2 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
           Reset Local Password
         </h2>
@@ -148,7 +145,7 @@ export default function ForgotPasswordPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
               required
-              className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
+              className="w-full h-11 rounded-lg border border-[var(--border-input)] bg-transparent px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
             />
           </div>
 
@@ -182,7 +179,7 @@ export default function ForgotPasswordPage() {
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Min. 8 chars (letters & numbers)"
                 required
-                className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent pl-3.5 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
+                className="w-full h-11 rounded-lg border border-[var(--border-input)] bg-transparent pl-3.5 pr-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
               />
               <button
                 type="button"
@@ -208,7 +205,7 @@ export default function ForgotPasswordPage() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Repeat new password"
               required
-              className="w-full h-10 rounded-lg border border-[var(--border-input)] bg-transparent px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
+              className="w-full h-11 rounded-lg border border-[var(--border-input)] bg-transparent px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--text-primary)] transition"
             />
           </div>
 

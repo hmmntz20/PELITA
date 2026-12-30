@@ -1,5 +1,6 @@
 // src/app/(auth)/layout.tsx
 import type { Metadata } from "next";
+import Link from "next/link";
 import AuthHero from "@/components/auth-hero";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 
@@ -17,16 +18,16 @@ export default function AuthLayout({
   return (
     <div
       className="
-        min-h-screen flex flex-col lg:flex-row relative overflow-hidden
+        min-h-[100dvh] flex flex-col lg:flex-row relative overflow-x-hidden
         text-[var(--text-primary)] transition-colors duration-300
-        bg-[linear-gradient(180deg,var(--login-panel-bg)_0%,var(--login-panel-mid)_28%,var(--bg-main)_55%,var(--bg-main)_100%)]
+        bg-[var(--bg-main)]
         lg:bg-[linear-gradient(90deg,var(--login-panel-bg)_0%,var(--login-panel-bg)_18%,var(--login-panel-mid)_38%,var(--bg-main)_62%,var(--bg-main)_100%)]
       "
     >
-      {/* Kiri: 30%, Transparan mengikuti bagian gelap gradien induk */}
-      <div className="w-full lg:w-[30%] bg-transparent flex flex-col items-center justify-center p-8 min-h-[28vh] lg:min-h-screen relative select-none">
+      {/* Desktop (>= lg) Left Panel: 30%, Transparan mengikuti bagian gelap gradien induk */}
+      <div className="hidden lg:flex lg:w-[30%] bg-transparent flex-col items-center justify-center p-8 lg:min-h-[100dvh] relative select-none">
         <div className="absolute top-0 left-0 p-8 w-full flex items-center justify-start z-20">
-          <p className="hidden sm:flex items-center h-10 text-[0.65rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-medium">
+          <p className="flex items-center h-10 text-[0.65rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-medium">
             ✦ Your everyday, a little lighter
           </p>
         </div>
@@ -71,15 +72,15 @@ export default function AuthLayout({
         </div>
       </div>
 
-      {/* Kanan: 70%, Transparan mengikuti bagian gradien yang memudar ke --bg-main */}
-      <div className="w-full lg:w-[70%] bg-transparent flex flex-col min-h-[72vh] lg:min-h-screen relative">
-        {/* Tagline & Tombol Trigger 1-Klik di Kanan Atas */}
-        <div className="absolute top-0 left-0 p-8 w-full flex items-center justify-end z-20">          
+      {/* Right Panel: Form Area */}
+      <div className="w-full lg:w-[70%] bg-transparent flex flex-col flex-1 lg:min-h-[100dvh] relative">
+        {/* Desktop Top-Right Theme Toggle */}
+        <div className="hidden lg:flex absolute top-0 left-0 p-8 w-full items-center justify-end z-20">
           <ThemeToggle />
         </div>
 
-        {/* Area Utama Form */}
-        <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 mt-12 lg:mt-0">
+        {/* Main Form Container */}
+        <main className="flex-1 flex flex-col items-center justify-center w-full max-w-md lg:max-w-none mx-auto px-5 py-6 sm:px-6 lg:px-4 lg:py-10">
           <AuthHero />
           {children}
         </main>

@@ -812,10 +812,6 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-[0.65rem] tracking-[0.2em] uppercase text-[var(--text-muted)] font-semibold mb-1 flex items-center gap-1.5">
-              <Sparkles className="w-3 h-3 text-[var(--text-secondary)]" />
-              <span>YOUR PERSONAL WORKSPACE</span>
-            </p>
             <h1 className="text-[1.9rem] sm:text-[2.1rem] font-black tracking-tight text-[var(--text-primary)] leading-tight">
               Hi, {displayName}!
             </h1>

@@ -75,15 +75,15 @@ export default function AuthHero() {
   }, [displayedText, isDeleting, phraseIndex]);
 
   return (
-    <section className="mb-10 w-full px-2 text-center">
-      <h1 className="mx-auto min-h-[2em] max-w-4xl text-[2rem] font-bold leading-tight tracking-tight text-foreground sm:text-[2rem]">
+    <section className="mb-6 lg:mb-10 w-full px-1 sm:px-2 text-center">
+      <h1 className="mx-auto min-h-[2.4em] sm:min-h-[2em] max-w-4xl text-2xl sm:text-[2rem] font-bold leading-tight tracking-tight text-foreground">
         <span className="sr-only">{heroPhrases[phraseIndex]}</span>
         <span aria-hidden="true">
           {displayedText}
           <span className="ml-1 inline-block h-[0.9em] w-[2px] animate-pulse bg-foreground align-middle" />
         </span>
       </h1>
-      <p className="text-sm text-foreground/50">
+      <p className="text-xs sm:text-sm text-foreground/50 mt-1">
         Plan your time. Control your money. Understand your health.
       </p>
     </section>

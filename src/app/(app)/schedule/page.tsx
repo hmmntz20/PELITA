@@ -525,9 +525,6 @@ export default function SchedulePage() {
          ===================================================================== */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[0.65rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-semibold mb-1">
-            MAKE TIME FOR WHAT MATTERS
-          </p>
           <h1 className="text-[1.85rem] sm:text-[2rem] font-black tracking-tight text-[var(--text-primary)] leading-tight">
             Schedule &amp; Agendas
           </h1>
@@ -597,7 +594,7 @@ export default function SchedulePage() {
             onChange={(e) =>
               setPriorityFilter(e.target.value as PriorityLevel | "all")
             }
-            className="appearance-none bg-[var(--surface)] border border-[var(--border-surface)] hover:border-[var(--border-input)] pl-3.5 pr-8 py-2 rounded-xl text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] transition cursor-pointer shadow-2xs"
+            className="h-10 md:h-auto appearance-none bg-[var(--surface)] border border-[var(--border-surface)] hover:border-[var(--border-input)] pl-3.5 pr-8 md:py-2 rounded-xl text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--text-primary)] transition cursor-pointer shadow-2xs"
           >
             <option value="all">All priorities</option>
             <option value="not_important">Not Important</option>
@@ -833,7 +830,7 @@ export default function SchedulePage() {
                 </span>
               </div>
 
-              <div className="inline-flex flex-wrap items-center gap-1 bg-[var(--bg-supporting)] border border-[var(--border-surface)] rounded-xl p-1">
+              <div className="inline-flex flex-wrap items-center gap-1 bg-[var(--bg-supporting)] border border-[var(--border-surface)] rounded-xl p-1 max-w-full">
                 {(
                   [
                     {
