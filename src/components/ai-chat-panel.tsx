@@ -4493,7 +4493,7 @@ export function AiChatPanel({
                     ? "Add a note (e.g., 'Without rice / tanpa nasi')..."
                     : "Ask Pelita or /clear"
                 }
-                className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-[0.68rem] md:text-[0.8rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:cursor-not-allowed"
+                className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-[0.72rem] md:text-[0.8rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:cursor-not-allowed"
               />
             </div>
 
