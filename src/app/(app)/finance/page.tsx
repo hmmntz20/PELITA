@@ -37,6 +37,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { ApiError, financeApi } from "@/lib/api";
+import { compressImageFile } from "@/lib/image-compress";
 
 type FinanceViewMode = "overview" | "analytics";
 type WalletKind = string;
@@ -804,16 +805,17 @@ export default function FinancePage() {
     setShowRecordTxModal(true);
   }
 
-  function handleReceiptFileChange(file: File | null) {
+  async function handleReceiptFileChange(file: File | null) {
     if (!file) return;
-    setTxReceiptFileName(file.name);
+    const processed = await compressImageFile(file);
+    setTxReceiptFileName(processed.name);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setTxReceiptImage(reader.result);
       }
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(processed);
   }
 
   async function handleRecordTransactionSubmit(e: React.FormEvent) {

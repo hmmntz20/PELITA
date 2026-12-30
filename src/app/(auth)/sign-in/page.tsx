@@ -25,7 +25,6 @@ function SignInForm() {
   // true selama navigasi router.push ke dashboard berlangsung
   const [isRedirecting, startRedirect] = useTransition();
   const [formError, setFormError] = useState<string | null>(null);
-  const [devVerifyUrl, setDevVerifyUrl] = useState<string | null>(null);
 
   const errorMessage = formError || queryError;
   const successMessage =
@@ -48,7 +47,6 @@ function SignInForm() {
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
-    setDevVerifyUrl(null);
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
@@ -85,13 +83,6 @@ function SignInForm() {
     } catch (err) {
       if (err instanceof ApiError) {
         setFormError(err.message || "Invalid email address or password.");
-        const errData =
-          err.data && typeof err.data === "object"
-            ? (err.data as { devVerifyUrl?: string })
-            : null;
-        if (errData?.devVerifyUrl) {
-          setDevVerifyUrl(errData.devVerifyUrl);
-        }
       } else {
         console.error("[SignIn] Network or parsing error:", err);
         setFormError(
@@ -179,16 +170,6 @@ function SignInForm() {
                 {errorMessage}
               </div>
             </div>
-            {devVerifyUrl && (
-              <div className="pt-1.5 border-t border-[var(--border-surface)]">
-                <a
-                  href={devVerifyUrl}
-                  className="inline-block font-semibold text-[var(--text-primary)] underline"
-                >
-                  [Dev Mode] Click here to verify email now &rarr;
-                </a>
-              </div>
-            )}
           </div>
         )}
 

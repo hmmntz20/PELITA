@@ -30,6 +30,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { ApiError, nutritionApi } from "@/lib/api";
+import { compressImageFile } from "@/lib/image-compress";
 
 type NutritionViewMode = "overview" | "analytics";
 type GoalMode = "Bulking" | "Maintenance" | "Cutting";
@@ -620,16 +621,17 @@ export default function NutritionPage() {
     setCaloriesInput(String(estKcal));
   }
 
-  function handleMealPhotoChange(file: File | null) {
+  async function handleMealPhotoChange(file: File | null) {
     if (!file) return;
-    setMealPhotoFileName(file.name);
+    const processed = await compressImageFile(file);
+    setMealPhotoFileName(processed.name);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
         setMealPhotoDataUrl(reader.result);
       }
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(processed);
   }
 
   async function handleLogMealSubmit(e: React.FormEvent) {

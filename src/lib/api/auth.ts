@@ -8,7 +8,6 @@ export interface LoginPayload {
 
 export interface LoginResponse {
   redirectTo?: string;
-  devVerifyUrl?: string;
   error?: string;
 }
 
@@ -20,7 +19,6 @@ export interface RegisterPayload {
 
 export interface RegisterResponse {
   message?: string;
-  devVerifyUrl?: string;
   error?: string;
 }
 
@@ -56,7 +54,7 @@ export const authApi = {
   },
 
   forgotPassword(payload: ForgotPasswordPayload) {
-    return apiFetch<ForgotPasswordResponse>("/api/auth/forgot-password", {
+    return apiFetch<ForgotPasswordResponse>("/api/forgot-password", {
       method: "POST",
       json: payload,
     });

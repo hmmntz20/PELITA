@@ -16,7 +16,6 @@ export default function SignUpPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
     message: string;
-    devVerifyUrl?: string;
     email: string;
   } | null>(null);
 
@@ -62,7 +61,6 @@ export default function SignUpPage() {
         message:
           data?.message ||
           "Account created! Please check your email inbox to verify your address before signing in.",
-        devVerifyUrl: data?.devVerifyUrl,
         email: trimmedEmail,
       });
     } catch (err) {
@@ -113,20 +111,6 @@ export default function SignUpPage() {
               </span>
               .
             </p>
-          </div>
-
-          <div className="p-3 bg-[var(--bg-supporting)] border border-[var(--border-surface)] rounded-xl text-left text-xs text-[var(--text-secondary)] leading-relaxed">
-            {successData.message}
-            {successData.devVerifyUrl && (
-              <div className="pt-2 mt-2 border-t border-[var(--border-surface)]">
-                <a
-                  href={successData.devVerifyUrl}
-                  className="inline-block font-semibold text-[var(--text-primary)] underline"
-                >
-                  [Dev Mode] Click here to verify email now &rarr;
-                </a>
-              </div>
-            )}
           </div>
 
           <Link

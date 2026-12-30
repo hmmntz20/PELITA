@@ -38,6 +38,7 @@ import {
 import { PelitaBars } from "@/components/ui/loader";
 import { AiChatMessagesSkeleton } from "@/components/ai-chat-skeleton";
 import { apiFetch } from "@/lib/api";
+import { compressImageFile } from "@/lib/image-compress";
 import {
   SETTINGS_STORAGE_KEY,
   SETTINGS_SYNC_EVENT,
@@ -1556,14 +1557,16 @@ export function AiChatPanel({
     if (!fileList || fileList.length === 0) return;
     const filesArray = Array.from(fileList);
     const newItems: AttachedFileItem[] = await Promise.all(
-      filesArray.map(async (file) => {
+      filesArray.map(async (rawFile) => {
         const isImage =
-          file.type.startsWith("image/") ||
-          /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name);
+          rawFile.type.startsWith("image/") ||
+          /\.(png|jpe?g|webp|gif|bmp)$/i.test(rawFile.name);
         const isAudio =
-          file.type.startsWith("audio/") ||
-          /\.(mp3|wav|m4a|ogg|webm|aac|flac)$/i.test(file.name);
-        const isPdf = file.type === "application/pdf";
+          rawFile.type.startsWith("audio/") ||
+          /\.(mp3|wav|m4a|ogg|webm|aac|flac)$/i.test(rawFile.name);
+        const isPdf = rawFile.type === "application/pdf";
+
+        const file = isImage ? await compressImageFile(rawFile) : rawFile;
 
         let dataUrl =
           isImage || isAudio || isPdf
@@ -4488,7 +4491,7 @@ export function AiChatPanel({
                     ? "Save or Cancel the active card above..."
                     : attachments.length > 0
                     ? "Add a note (e.g., 'Without rice / tanpa nasi')..."
-                    : "Ask PELITA or paste image (Ctrl+V)..."
+                    : "Ask Pelita or /clear"
                 }
                 className="flex-1 min-w-0 bg-transparent px-2.5 text-base md:text-[0.78rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:cursor-not-allowed"
               />

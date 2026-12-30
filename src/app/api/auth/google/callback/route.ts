@@ -1,6 +1,7 @@
 // src/app/api/auth/google/callback/route.ts
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import {
   createUserSession,
@@ -9,16 +10,52 @@ import {
 import { setGoogleConnectionByEmail } from "@/lib/settings-auth-store";
 import { getAppUrl } from "@/lib/app-url";
 
+const OAUTH_STATE_COOKIE = "pelita_oauth_state";
+
+function verifyOAuthState(
+  stateParam: string | null,
+  cookieNonce: string | undefined
+): { valid: true; from: "settings" | "login" } | { valid: false } {
+  if (!stateParam || !cookieNonce) return { valid: false };
+  const sepIdx = stateParam.indexOf(":");
+  if (sepIdx <= 0) return { valid: false };
+
+  const intent = stateParam.slice(0, sepIdx);
+  const stateNonce = stateParam.slice(sepIdx + 1);
+  if (intent !== "settings" && intent !== "login") return { valid: false };
+  if (!stateNonce) return { valid: false };
+
+  const a = Buffer.from(stateNonce, "utf8");
+  const b = Buffer.from(cookieNonce, "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { valid: false };
+  }
+
+  return { valid: true, from: intent };
+}
+
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
-  const state = searchParams.get("state");
+  const stateParam = searchParams.get("state");
   const appUrl = getAppUrl(request);
+
+  const cookieStore = await cookies();
+  const cookieNonce = cookieStore.get(OAUTH_STATE_COOKIE)?.value;
+  cookieStore.delete(OAUTH_STATE_COOKIE);
+
+  const verifiedState = verifyOAuthState(stateParam, cookieNonce);
+  if (!verifiedState.valid) {
+    return NextResponse.redirect(
+      new URL("/sign-in?error=invalid_state", request.url)
+    );
+  }
+  const from = verifiedState.from;
 
   if (!code) {
     return NextResponse.redirect(
       new URL(
-        state === "settings"
+        from === "settings"
           ? "/settings?error=Google+sync+was+cancelled"
           : "/sign-in?error=Google+Sign-In+was+cancelled",
         request.url
@@ -109,7 +146,7 @@ export async function GET(request: Request) {
     await createUserSession(user.id);
 
     const redirectPath =
-      state === "settings" ? "/settings?googleSynced=1" : "/dashboard";
+      from === "settings" ? "/settings?googleSynced=1" : "/dashboard";
     return NextResponse.redirect(new URL(redirectPath, request.url));
   } catch (error) {
     console.error("[GET /api/auth/google/callback] Error:", error);

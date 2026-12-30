@@ -6,8 +6,13 @@ import { ensureFinanceTables, getAllFinanceData } from "@/lib/finance-store";
 import { ensureScheduleTable } from "@/lib/schedule-store";
 import { ensureNutritionTables } from "@/lib/nutrition-store";
 import { saveChatMessage, markChatCardResolved } from "@/lib/chat-store";
-import { callHybridAiEngine } from "@/lib/ai-provider";
+import {
+  callHybridAiEngine,
+  transcribeAudioWithGemini,
+} from "@/lib/ai-provider";
 import { getServerAiEngineConfig } from "@/lib/settings-auth-store";
+
+export const maxDuration = 60;
 import {
   FoodCatalogEntry,
   searchFoodCatalog,
@@ -26,14 +31,6 @@ import {
 const prisma: any =
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (prismaModule as any).prisma || (prismaModule as any).default;
-
-// ============================================================================
-// FASTER-WHISPER LOCAL STT CONFIGURATION
-// ============================================================================
-const WHISPER_BASE_URL =
-  process.env.WHISPER_BASE_URL || "http://127.0.0.1:8000";
-
-const WHISPER_LANGUAGE = process.env.WHISPER_LANGUAGE || "id";
 
 // ============================================================================
 // DETERMINISTIC MULTIMODAL CACHE (PROVIDER + SHA-256 MEDIA + NOTE)
@@ -108,78 +105,6 @@ function inferAudioExtension(mimeType: string, fallbackName?: string): string {
   if (lower.includes("mp4") || lower.includes("m4a")) return ".m4a";
   if (lower.includes("flac")) return ".flac";
   return ".webm";
-}
-
-async function transcribeWithFasterWhisper(
-  audioDataUrl: string,
-  originalFilename?: string
-): Promise<
-  | { ok: true; text: string; language?: string; duration?: number }
-  | { ok: false; error: string }
-> {
-  try {
-    const match = audioDataUrl.match(
-      /^data:([^;,]+)(?:;[^,]*)*;base64,([\s\S]+)$/i
-    );
-    if (!match || !match[2]) {
-      return { ok: false, error: "Invalid audio data format." };
-    }
-
-    const mimeType = match[1].trim() || "audio/webm";
-    const base64Body = match[2].replace(/\s+/g, "");
-    const buffer = Buffer.from(base64Body, "base64");
-
-    if (buffer.length === 0) {
-      return { ok: false, error: "Empty audio recording." };
-    }
-
-    const ext = inferAudioExtension(mimeType, originalFilename);
-    const filename =
-      originalFilename && originalFilename.includes(".")
-        ? originalFilename
-        : `voice-note${ext}`;
-
-    const formData = new FormData();
-    const audioBlob = new Blob([new Uint8Array(buffer)], { type: mimeType });
-    formData.append("file", audioBlob, filename);
-    formData.append("language", WHISPER_LANGUAGE);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
-
-    const res = await fetch(`${WHISPER_BASE_URL}/transcribe`, {
-      method: "POST",
-      body: formData,
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeout);
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      return {
-        ok: false,
-        error: `Whisper HTTP ${res.status}${errText ? `: ${errText}` : ""}`,
-      };
-    }
-
-    const data = await res.json();
-    return {
-      ok: true,
-      text: String(data?.text || "").trim(),
-      language: data?.language ? String(data.language) : undefined,
-      duration: typeof data?.duration === "number" ? data.duration : undefined,
-    };
-  } catch (err) {
-    console.error("[transcribeWithFasterWhisper] Error:", err);
-    return {
-      ok: false,
-      error:
-        err instanceof Error
-          ? err.message
-          : "Failed to reach local Faster-Whisper service.",
-    };
-  }
 }
 
 function isGenericAudioPlaceholder(text: string): boolean {
@@ -1353,7 +1278,7 @@ function normalizeAndCalculateFinanceIntent(
 }
 
 // ============================================================================
-// HYBRID AI ENGINE CALLER (GOOGLE AI STUDIO PRIMARY / LOCAL OLLAMA FALLBACK)
+// GEMINI AI ENGINE CALLER (GOOGLE AI STUDIO)
 // ============================================================================
 async function callPelitaAiEngine(params: {
   userEmail: string;
@@ -1383,9 +1308,7 @@ async function callPelitaAiEngine(params: {
   }
 
   const aiCfg = await getServerAiEngineConfig(userEmail);
-  const activeModelKey = aiCfg.googleApiKey
-    ? `google:${aiCfg.googleModel}`
-    : `local:${aiCfg.localModel}`;
+  const activeModelKey = `google:${aiCfg.googleModel}`;
   const cacheKey = computeMediaCacheKey(
     activeModelKey,
     imageDataUrl,
@@ -1631,7 +1554,7 @@ async function parseOfflineFallback(
     return {
       intentType: "chat",
       reply:
-        "I couldn't transcribe that voice note. Please make sure the local pelita-whisper service is running and try speaking a bit closer to the microphone.",
+        "I couldn't transcribe that voice note. Please try speaking a bit closer to the microphone.",
       nutrition: null,
       finance: null,
       schedule: null,
@@ -2617,19 +2540,16 @@ export async function POST(req: NextRequest) {
     const audioDataUrl = body.audioDataUrl ? String(body.audioDataUrl) : null;
     const isVoiceNote = Boolean(body.isVoiceNote);
 
-    // STEP 0: LOCAL FASTER-WHISPER SPEECH-TO-TEXT (IF AUDIO ATTACHED)
+    // STEP 0: GEMINI MULTIMODAL SPEECH-TO-TEXT (IF AUDIO ATTACHED)
     let transcribedText = "";
-    let whisperError: string | null = null;
+    let sttError: string | null = null;
 
     if (audioDataUrl && audioDataUrl.startsWith("data:")) {
-      const stt = await transcribeWithFasterWhisper(
-        audioDataUrl,
-        attachmentName
-      );
+      const stt = await transcribeAudioWithGemini(audioDataUrl, userEmail);
       if (stt.ok) {
         transcribedText = stt.text;
       } else {
-        whisperError = stt.error;
+        sttError = stt.error;
       }
     }
 
@@ -2686,10 +2606,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // GUARD -1: AUDIO PROVIDED BUT FASTER-WHISPER FAILED OR EMPTY SPEECH
+    // GUARD -1: AUDIO PROVIDED BUT STT FAILED OR EMPTY SPEECH
     if (audioDataUrl && !message && !attachmentDataUrl) {
-      const audioFailReply = whisperError
-        ? `Could not transcribe voice note via local Faster-Whisper (${whisperError}). Please verify that the pelita-whisper container is running.`
+      const audioFailReply = sttError
+        ? `Could not transcribe voice note (${sttError}). Please try again.`
         : "I received your voice note, but no clear speech was detected. Please try recording again a bit closer to the microphone.";
       const responseDurationMs = getElapsedMs();
 
@@ -2877,7 +2797,7 @@ export async function POST(req: NextRequest) {
     }
 
     // =========================================================================
-    // STEP 2: HYBRID AI CLASSIFICATION & EXTRACTION (GOOGLE AI / LOCAL OLLAMA)
+    // STEP 2: GEMINI AI CLASSIFICATION & EXTRACTION
     // =========================================================================
     const [financeData, customFoods] = await Promise.all([
       getAllFinanceData(),

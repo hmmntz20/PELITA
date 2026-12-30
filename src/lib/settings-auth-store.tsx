@@ -4,9 +4,6 @@ import { getCurrentUser } from "@/lib/auth";
 
 export type TimeFormatType = "24h" | "12h";
 
-export const DEFAULT_PELITA_AI_MODEL =
-  process.env.OLLAMA_MODEL || "qwen3.5:9b";
-
 export const DEFAULT_GOOGLE_AI_MODEL =
   process.env.GEMINI_MODEL ||
   process.env.GOOGLE_AI_MODEL ||
@@ -35,29 +32,6 @@ export function formatGoogleAiEngineLabel(model: string): string {
   return `${pretty} (Google AI)`;
 }
 
-export function formatLocalAiEngineLabel(model: string): string {
-  const clean = model.trim();
-  if (!clean) return "Local AI";
-
-  const [rawName, rawTag] = clean.split(":");
-  const formattedName = rawName
-    .replace(/([a-zA-Z])(\d)/g, "$1 $2")
-    .replace(/[-_]+/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-    .trim();
-
-  if (!rawTag) return formattedName;
-
-  const formattedTag = rawTag
-    .trim()
-    .replace(
-      /^(\d+(?:\.\d+)?)([a-zA-Z]+)$/,
-      (_, num: string, unit: string) => `${num}${unit.toUpperCase()}`
-    );
-
-  return `${formattedName} ${formattedTag}`.trim();
-}
-
 export interface UserSettingsRecord {
   userId: string;
   email: string;
@@ -75,7 +49,6 @@ export interface UserSettingsRecord {
 export interface ServerAiEngineConfig {
   googleApiKey: string;
   googleModel: string;
-  localModel: string;
 }
 
 let isInitialized = false;
@@ -94,10 +67,6 @@ function readGoogleAiModelFromEnv(): string {
   ).trim();
 }
 
-function readLocalModelFromEnv(): string {
-  return String(process.env.OLLAMA_MODEL || DEFAULT_PELITA_AI_MODEL).trim();
-}
-
 export async function ensureUserSettingsTable() {
   if (isInitialized) return;
 
@@ -111,8 +80,8 @@ export async function ensureUserSettingsTable() {
       local_connected BOOLEAN NOT NULL DEFAULT TRUE,
       google_connected BOOLEAN NOT NULL DEFAULT FALSE,
       google_email TEXT NOT NULL DEFAULT '',
-      ai_provider TEXT NOT NULL DEFAULT 'auto',
-      ai_model_name TEXT NOT NULL DEFAULT 'qwen3.5:9b',
+      ai_provider TEXT NOT NULL DEFAULT 'google',
+      ai_model_name TEXT NOT NULL DEFAULT 'gemini-3.5-flash-lite',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
@@ -120,8 +89,8 @@ export async function ensureUserSettingsTable() {
   await prisma.$executeRawUnsafe(`
     ALTER TABLE pelita_user_settings
     ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '',
-    ADD COLUMN IF NOT EXISTS ai_provider TEXT NOT NULL DEFAULT 'auto',
-    ADD COLUMN IF NOT EXISTS ai_model_name TEXT NOT NULL DEFAULT 'qwen3.5:9b';
+    ADD COLUMN IF NOT EXISTS ai_provider TEXT NOT NULL DEFAULT 'google',
+    ADD COLUMN IF NOT EXISTS ai_model_name TEXT NOT NULL DEFAULT 'gemini-3.5-flash-lite';
   `);
 
   isInitialized = true;
@@ -161,6 +130,7 @@ export async function getOrCreateUserSettings(
   const resolvedTimezone = dbUser?.timezone || "Asia/Jakarta";
   const hasLocalPassword = Boolean(dbUser?.password_hash);
   const isGoogleAuth = dbUser?.auth_method === "GOOGLE";
+  const activeGoogleModel = readGoogleAiModelFromEnv();
 
   await prisma.$executeRawUnsafe(
     `INSERT INTO pelita_user_settings (
@@ -175,7 +145,7 @@ export async function getOrCreateUserSettings(
     hasLocalPassword,
     isGoogleAuth,
     isGoogleAuth ? resolvedEmail : "",
-    readLocalModelFromEnv()
+    activeGoogleModel
   );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -187,10 +157,6 @@ export async function getOrCreateUserSettings(
   const r = rows[0];
   const googleConnected = Boolean(r?.google_connected || isGoogleAuth);
 
-  const hasGoogleAiKey = Boolean(readGoogleAiKeyFromEnv());
-  const activeGoogleModel = readGoogleAiModelFromEnv();
-  const activeLocalModel = readLocalModelFromEnv();
-
   return {
     userId: resolvedId,
     email: resolvedEmail,
@@ -201,15 +167,13 @@ export async function getOrCreateUserSettings(
     localConnected: hasLocalPassword,
     googleConnected,
     googleEmail: googleConnected ? resolvedEmail : "",
-    aiEngineName: hasGoogleAiKey
-      ? formatGoogleAiEngineLabel(activeGoogleModel)
-      : formatLocalAiEngineLabel(activeLocalModel),
-    aiModelName: hasGoogleAiKey ? activeGoogleModel : activeLocalModel,
+    aiEngineName: formatGoogleAiEngineLabel(activeGoogleModel),
+    aiModelName: activeGoogleModel,
   };
 }
 
 /**
- * Dipanggil oleh backend (/api/ai/chat) — membaca kredensial Google AI Studio & Ollama dari .env server.
+ * Dipanggil oleh backend (/api/ai/chat) — membaca kredensial Google Gemini dari .env server.
  */
 export async function getServerAiEngineConfig(
   _targetEmail?: string
@@ -217,7 +181,6 @@ export async function getServerAiEngineConfig(
   return {
     googleApiKey: readGoogleAiKeyFromEnv(),
     googleModel: readGoogleAiModelFromEnv(),
-    localModel: readLocalModelFromEnv(),
   };
 }
 
