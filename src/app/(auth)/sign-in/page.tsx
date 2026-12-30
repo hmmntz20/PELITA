@@ -67,9 +67,15 @@ function SignInForm() {
         password,
       });
 
-      // Login success
-      const redirectTarget =
-        searchParams.get("redirect") || data?.redirectTo || "/dashboard";
+      // Login success — validate redirect param to prevent open redirects
+      const rawRedirect = searchParams.get("redirect");
+      const safeRedirect =
+        rawRedirect &&
+        rawRedirect.startsWith("/") &&
+        !rawRedirect.startsWith("//")
+          ? rawRedirect
+          : null;
+      const redirectTarget = safeRedirect || data?.redirectTo || "/dashboard";
 
       // Jangan biarkan password tersisa di state setelah login
       setPassword("");

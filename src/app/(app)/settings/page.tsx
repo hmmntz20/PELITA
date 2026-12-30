@@ -20,6 +20,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Loader } from "@/components/ui/loader";
+import { PushNotificationCard } from "@/components/push-notification-card";
 import {
   type TimeFormatType,
   type UserSettingsState,
@@ -279,9 +280,6 @@ export default function SettingsPage() {
   return (
     <div className="w-full max-w-[1120px] mx-auto px-6 sm:px-8 py-7 flex flex-col gap-6 text-[var(--text-primary)]">
       <div>
-        <p className="text-[0.65rem] tracking-[0.18em] uppercase text-[var(--text-muted)] font-semibold mb-1">
-          WORKSPACE PREFERENCES
-        </p>
         <h1 className="text-[1.85rem] sm:text-[2rem] font-black tracking-tight text-[var(--text-primary)] leading-tight">
           Settings
         </h1>
@@ -543,11 +541,10 @@ export default function SettingsPage() {
                       Google Account (OAuth)
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[0.62rem] font-semibold ${
-                        settings.googleConnected
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[0.62rem] font-semibold ${settings.googleConnected
                           ? "bg-[var(--surface)] border-[var(--border-surface)] text-[var(--text-primary)]"
                           : "border-[var(--border-surface)] text-[var(--text-muted)]"
-                      }`}
+                        }`}
                     >
                       {settings.googleConnected ? (
                         <>
@@ -665,11 +662,10 @@ export default function SettingsPage() {
                   onClick={() =>
                     setSettings((prev) => ({ ...prev, timeFormat: "24h" }))
                   }
-                  className={`rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    settings.timeFormat === "24h"
+                  className={`rounded-lg text-xs font-semibold transition cursor-pointer ${settings.timeFormat === "24h"
                       ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-2xs"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
+                    }`}
                 >
                   24-Hour (13:00)
                 </button>
@@ -678,11 +674,10 @@ export default function SettingsPage() {
                   onClick={() =>
                     setSettings((prev) => ({ ...prev, timeFormat: "12h" }))
                   }
-                  className={`rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    settings.timeFormat === "12h"
+                  className={`rounded-lg text-xs font-semibold transition cursor-pointer ${settings.timeFormat === "12h"
                       ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-2xs"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
+                    }`}
                 >
                   12-Hour (1:00 PM)
                 </button>
@@ -716,6 +711,8 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+
+      <PushNotificationCard />
     </div>
   );
 }

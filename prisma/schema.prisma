@@ -201,7 +201,22 @@ model push_subscriptions {
   user_agent String   @db.VarChar(255)
   is_active  Boolean  @default(true)
   created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
   users      users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model notification_deliveries {
+  id         String    @id @default(cuid())
+  user_id    String    @db.Uuid
+  dedupe_key String    @unique
+  domain     String    @db.VarChar(32)
+  status     String    @db.VarChar(20)
+  attempts   Int       @default(0)
+  last_error String?
+  sent_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at DateTime  @updatedAt @db.Timestamptz(6)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -276,8 +291,9 @@ model users {
   finance_transactions finance_transactions[]
   idempotency_records  idempotency_records[]
   in_app_notifications in_app_notifications[]
-  meal_logs            meal_logs[]
-  nutrition_profiles   nutrition_profiles?
+  meal_logs               meal_logs[]
+  notification_deliveries notification_deliveries[]
+  nutrition_profiles      nutrition_profiles?
   push_subscriptions   push_subscriptions[]
   reminder_jobs        reminder_jobs[]
   schedule_items       schedule_items[]

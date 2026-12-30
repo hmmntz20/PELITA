@@ -74,9 +74,21 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const openMobileChat = useCallback(() => setMobileChatOpen(true), []);
   const closeMobileChat = useCallback(() => setMobileChatOpen(false), []);
 
-  // Close mobile/tablet overlay chat on navigation
+  // Close mobile/tablet overlay chat on navigation & handle ?chat=open PWA shortcut
   useEffect(() => {
     setMobileChatOpen(false);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("chat") === "open") {
+      if (window.innerWidth < 1024) {
+        setMobileChatOpen(true);
+      } else {
+        setDesktopChatOpen(true);
+      }
+      url.searchParams.delete("chat");
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState({}, "", nextUrl);
+    }
   }, [pathname]);
 
   // Derive section and page for TopNav breadcrumb

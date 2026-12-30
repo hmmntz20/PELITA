@@ -5,3 +5,4 @@ export { settingsApi } from "@/lib/api/settings";
 export { scheduleApi } from "@/lib/api/schedule";
 export { financeApi } from "@/lib/api/finance";
 export { nutritionApi } from "@/lib/api/nutrition";
+export { pushApi } from "@/lib/api/push";
