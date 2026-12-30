@@ -4455,7 +4455,7 @@ export function AiChatPanel({
         ) : (
           <div className="flex items-center gap-2 min-w-0">
             <div
-              className={`flex-1 min-w-0 relative flex items-center rounded-full border border-[var(--border-input)] bg-[var(--bg-supporting)] px-1.5 py-1 ${
+              className={`flex-1 min-w-0 h-11 relative flex items-center rounded-full border border-[var(--border-input)] bg-[var(--bg-supporting)] px-1.5 ${
                 isInputLocked ? "opacity-55" : ""
               }`}
             >
@@ -4463,7 +4463,7 @@ export function AiChatPanel({
                 type="button"
                 disabled={isInputLocked}
                 onClick={() => setShowAttachMenu((prev) => !prev)}
-                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer disabled:cursor-not-allowed ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition cursor-pointer disabled:cursor-not-allowed ${
                   showAttachMenu
                     ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] rotate-45"
                     : "bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)]"
@@ -4471,7 +4471,7 @@ export function AiChatPanel({
                 title="Attach photo, receipt, agenda, or audio"
                 aria-label="Attach photo, receipt, agenda, or audio"
               >
-                <Plus className="w-4 h-4 transition-transform duration-150" />
+                <Plus className="w-[18px] h-[18px] transition-transform duration-150" />
               </button>
 
               <input
@@ -4493,7 +4493,7 @@ export function AiChatPanel({
                     ? "Add a note (e.g., 'Without rice / tanpa nasi')..."
                     : "Ask Pelita or /clear"
                 }
-                className="flex-1 min-w-0 bg-transparent px-2.5 text-base md:text-[0.78rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:cursor-not-allowed"
+                className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-[0.68rem] md:text-[0.8rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none disabled:cursor-not-allowed"
               />
             </div>
 
@@ -4507,14 +4507,14 @@ export function AiChatPanel({
                 }
               }}
               disabled={isInputLocked}
-              className="w-9 h-9 rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 cursor-pointer transition hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed"
+              className="w-11 h-11 rounded-full bg-[var(--action-primary)] text-[var(--action-primary-text)] flex items-center justify-center shrink-0 cursor-pointer transition hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed"
               title={canSend ? "Send message" : "Record Voice Note"}
               aria-label={canSend ? "Send message" : "Record Voice Note"}
             >
               {canSend ? (
-                <SendHorizontal className="w-4 h-4" />
+                <SendHorizontal className="w-[18px] h-[18px]" />
               ) : (
-                <Mic className="w-4 h-4" />
+                <Mic className="w-[18px] h-[18px]" />
               )}
             </button>
           </div>

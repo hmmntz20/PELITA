@@ -44,8 +44,8 @@ function AiChatPanelShell() {
 
       <div className="px-4 pt-3 pb-2 shrink-0 border-t border-[var(--border-surface)]">
         <div className="flex items-center gap-2">
-          <div className="flex-1 h-10 rounded-full border border-[var(--border-input)] bg-[var(--bg-supporting)] animate-pulse" />
-          <div className="w-9 h-9 rounded-full bg-[var(--bg-supporting)] animate-pulse shrink-0" />
+          <div className="flex-1 h-11 rounded-full border border-[var(--border-input)] bg-[var(--bg-supporting)] animate-pulse" />
+          <div className="w-11 h-11 rounded-full bg-[var(--bg-supporting)] animate-pulse shrink-0" />
         </div>
       </div>
       <p className="text-center text-[0.58rem] text-[var(--text-muted)] pb-2.5 px-4 shrink-0">
