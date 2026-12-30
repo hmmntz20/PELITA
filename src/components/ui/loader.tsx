@@ -1,12 +1,138 @@
 // src/components/ui/loader.tsx
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 
 // ============================================================================
-// 1. FULLSCREEN LOADER (AUTH REDIRECTS)
+// 1. KOMPONEN INTI: 3 BAR LOGO PELITA (GERAK NAIK-TURUN RANDOM)
+// ============================================================================
+export interface PelitaBarsProps {
+  /** Ukuran tinggi kontainer bar */
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
+  /** Warna bar: 'light' (putih), 'dark' (hitam), 'theme' (otomatis tema), atau 'current' */
+  tone?: "light" | "dark" | "theme" | "current";
+  /** Aktifkan efek glow/shadow lembut pada masing-masing bar */
+  glow?: boolean;
+  /** Kecepatan pengacakan dalam milidetik */
+  intervalMs?: number;
+  className?: string;
+}
+
+interface BarRandomState {
+  heightPct: number;
+  offsetY: number;
+  durationMs: number;
+}
+
+// Proporsi awal siluet logo PELITA
+const INITIAL_BARS: [BarRandomState, BarRandomState, BarRandomState] = [
+  { heightPct: 78, offsetY: -8, durationMs: 260 },
+  { heightPct: 72, offsetY: 6, durationMs: 240 },
+  { heightPct: 38, offsetY: 4, durationMs: 280 },
+];
+
+const SIZE_CONFIG = {
+  xs: { containerHeight: 14, barWidth: 2.5, gap: 2.5 },
+  sm: { containerHeight: 18, barWidth: 3.5, gap: 3.5 },
+  md: { containerHeight: 32, barWidth: 6, gap: 6 },
+  lg: { containerHeight: 88, barWidth: 16, gap: 14 },
+  xl: { containerHeight: 108, barWidth: 20, gap: 18 },
+};
+
+function randomBetween(min: number, max: number) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+export function PelitaBars({
+  size = "md",
+  tone = "current",
+  glow = false,
+  intervalMs = 240,
+  className = "",
+}: PelitaBarsProps) {
+  const [bars, setBars] =
+    useState<[BarRandomState, BarRandomState, BarRandomState]>(INITIAL_BARS);
+  const { containerHeight, barWidth, gap } = SIZE_CONFIG[size];
+
+  useEffect(() => {
+    const randomize = () => {
+      setBars([
+        {
+          heightPct: randomBetween(45, 92),
+          offsetY: randomBetween(-18, 16),
+          durationMs: randomBetween(180, 320),
+        },
+        {
+          heightPct: randomBetween(52, 100),
+          offsetY: randomBetween(-16, 18),
+          durationMs: randomBetween(160, 300),
+        },
+        {
+          heightPct: randomBetween(28, 68),
+          offsetY: randomBetween(-18, 18),
+          durationMs: randomBetween(190, 340),
+        },
+      ]);
+    };
+
+    const firstTick = setTimeout(randomize, 30);
+    const timer = setInterval(randomize, intervalMs);
+
+    return () => {
+      clearTimeout(firstTick);
+      clearInterval(timer);
+    };
+  }, [intervalMs]);
+
+  const toneClass =
+    tone === "light"
+      ? "bg-[#F4F4F5]"
+      : tone === "dark"
+      ? "bg-[#18181B]"
+      : tone === "theme"
+      ? "bg-[var(--text-primary)]"
+      : "bg-current";
+
+  const glowStyle =
+    glow && tone === "light"
+      ? "0 0 24px rgba(255, 255, 255, 0.35)"
+      : glow && tone === "dark"
+      ? "0 0 20px rgba(0, 0, 0, 0.25)"
+      : undefined;
+
+  return (
+    <span
+      role="status"
+      aria-label="Loading"
+      className={`inline-flex items-center justify-center select-none shrink-0 ${className}`}
+      style={{
+        height: `${containerHeight}px`,
+        gap: `${gap}px`,
+      }}
+    >
+      {bars.map((bar, index) => (
+        <span
+          key={index}
+          className={`inline-block rounded-full will-change-transform ${toneClass}`}
+          style={{
+            width: `${barWidth}px`,
+            height: `${bar.heightPct}%`,
+            transform: `translateY(${bar.offsetY}%)`,
+            boxShadow: glowStyle,
+            transitionProperty: "height, transform",
+            transitionDuration: `${bar.durationMs}ms`,
+            transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+// ============================================================================
+// 2. VARIAN FULLSCREEN LOADER (LOGIN -> DASHBOARD TRANSITION)
 // ============================================================================
 export interface FullscreenLoaderProps {
   label?: string;
@@ -16,7 +142,6 @@ export interface FullscreenLoaderProps {
 }
 
 export function FullscreenLoader({
-  label,
   brandTitle = "PELITA",
   variant = "auto",
   children,
@@ -33,19 +158,41 @@ export function FullscreenLoader({
         isDark ? "bg-[#18181B] text-[#F4F4F5]" : "bg-[#EDEDEE] text-[#18181B]"
       }`}
     >
-      <div className="relative z-10 flex flex-col items-center gap-4 w-full max-w-[290px]">
-        <Loader2 className="w-7 h-7 animate-spin opacity-80" />
+      {/* Lapisan Radial Spotlight / Ambient Shadow di Tengah */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+      >
+        <div
+          className="w-[460px] h-[460px] rounded-full blur-[90px]"
+          style={{
+            background: isDark
+              ? "radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.08) 65%, rgba(0,0,0,0) 75%)"
+              : "radial-gradient(circle, rgba(0, 0, 0, 0.31) 0%, rgba(0,0,0,0.04) 65%, rgba(255,255,255,0) 75%)",
+          }}
+        />
+      </div>
+
+      {/* Konten Utama di Atas Radial Shadow */}
+      <div className="relative z-10 flex flex-col items-center w-full max-w-[290px]">
+        {/* 3 Bar Kapsul Mengambang Tanpa Kotak Border */}
+        <div className="mb-8">
+          <PelitaBars
+            size="lg"
+            tone={isDark ? "light" : "dark"}
+            glow={true}
+          />
+        </div>
+
+        {/* Teks P E L I T A dengan Spasi Huruf Lebar */}
         {brandTitle && (
           <h1
-            className={`text-xl font-bold uppercase tracking-[0.38em] pl-[0.38em] ${
+            className={`text-2xl font-bold uppercase tracking-[0.38em] pl-[0.38em] mb-7 ${
               isDark ? "text-[#F4F4F5]" : "text-[#18181B]"
             }`}
           >
             {brandTitle}
           </h1>
-        )}
-        {label && (
-          <p className="text-xs opacity-65 animate-pulse">{label}</p>
         )}
       </div>
 
@@ -55,7 +202,7 @@ export function FullscreenLoader({
 }
 
 // ============================================================================
-// 2. INLINE / BUTTON LOADER (USES LUCIDE Loader2)
+// 3. INLINE / BUTTON LOADER (USES LUCIDE Loader2)
 // ============================================================================
 export interface InlineLoaderProps {
   size?: "xs" | "sm";
@@ -80,7 +227,7 @@ export function InlineLoader({
 }
 
 // ============================================================================
-// 3. AI CHAT SKELETON LOADER
+// 4. AI CHAT SKELETON LOADER
 // ============================================================================
 export interface AIChatLoaderProps {
   label?: string;
@@ -103,7 +250,7 @@ export function AIChatLoader({
 }
 
 // ============================================================================
-// 4. WORKSPACE PAGE SKELETON (PURE MONOCHROME SKELETON)
+// 5. WORKSPACE PAGE SKELETON (PURE MONOCHROME SKELETON)
 // ============================================================================
 export interface DashboardSkeletonProps {
   label?: string;
@@ -171,7 +318,7 @@ export function DashboardSkeleton(_props: DashboardSkeletonProps) {
 }
 
 // ============================================================================
-// 5. WRAPPER COMPONENT <Loader mode="..." />
+// 6. WRAPPER COMPONENT <Loader mode="..." />
 // ============================================================================
 export interface LoaderProps {
   mode?: "fullscreen" | "inline" | "mini" | "skeleton" | "ai-chat";
